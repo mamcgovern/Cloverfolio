@@ -1,0 +1,109 @@
+
+.household-setup-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, var(--sage-light), transparent 45%),
+    var(--cream);
+}
+
+.household-setup-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 44px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.household-setup-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--forest);
+  background: var(--sage-light);
+  border-radius: 20px;
+}
+
+.household-setup-card h1 {
+  margin-top: 12px;
+  font-family: var(--font-heading);
+  font-size: 30px;
+  color: var(--forest);
+}
+
+.household-setup-description {
+  margin: 12px 0 30px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.household-setup-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.household-setup-card label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.household-setup-card input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.household-setup-card input:focus {
+  border-color: var(--sage);
+}
+
+.household-setup-card form button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  background: var(--forest);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.household-setup-card form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.household-setup-error {
+  color: #b54747;
+  font-size: 13px;
+}
+
+.household-setup-note {
+  display: block;
+  margin-top: 24px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

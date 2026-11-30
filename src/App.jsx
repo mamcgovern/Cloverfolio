@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Plus,
   CalendarDays,
@@ -12,6 +12,13 @@ import {
 
 import Sidebar from "./components/layout/Sidebar";
 import Topbar from "./components/layout/Topbar";
+import Login from "./features/auth/Login";
+import HouseholdSetup from "./features/household/HouseholdSetup";
+import { useAuth } from "./contexts/AuthContext";
+import { db } from "./services/firebase/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import Collections from "./features/collections/Collections";
+
 import "./styles/layout.css";
 
 function Dashboard() {
@@ -171,8 +178,69 @@ function Dashboard() {
 }
 
 function App() {
+  const { user, loading } = useAuth();
   const [activeSection, setActiveSection] = useState("Overview");
   const [collapsed, setCollapsed] = useState(false);
+  const [householdId, setHouseholdId] = useState(null);
+  const [householdLoading, setHouseholdLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHousehold() {
+      if (!user) {
+        setHouseholdId(null);
+        setHouseholdLoading(false);
+        return;
+      }
+
+      setHouseholdLoading(true);
+
+      try {
+        const userRef = doc(db, "users", user.uid);
+        const userSnapshot = await getDoc(userRef);
+
+        if (!cancelled) {
+          setHouseholdId(
+            userSnapshot.exists()
+              ? userSnapshot.data().householdId || null
+              : null
+          );
+        }
+      } catch (error) {
+        console.error("Could not load household:", error);
+        if (!cancelled) {
+          setHouseholdId(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setHouseholdLoading(false);
+        }
+      }
+    }
+
+    loadHousehold();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  if (loading || (user && householdLoading)) {
+    return <div className="app-loading">Opening Cloverfolio...</div>;
+  }
+
+  if (!user) {
+    return <Login />;
+  }
+
+  if (!householdId) {
+    return (
+      <HouseholdSetup
+        onCreated={(id) => setHouseholdId(id)}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -189,6 +257,8 @@ function App() {
         <div className="page-content">
           {activeSection === "Overview" ? (
             <Dashboard />
+          ) : activeSection === "Collections" ? (
+            <Collections householdId={householdId} />
           ) : (
             <div className="coming-soon">
               <span className="section-eyebrow">A LITTLE WORK IN PROGRESS</span>

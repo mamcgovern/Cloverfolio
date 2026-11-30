@@ -1,0 +1,919 @@
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  Clapperboard,
+  Disc3,
+  Gamepad2,
+  Plus,
+  Search,
+  X,
+  Trash2,
+  Pencil,
+  SlidersHorizontal,
+} from "lucide-react";
+
+import {
+  COLLECTION_CATEGORIES,
+  COLLECTION_FORMATS,
+  subscribeToCollectionItems,
+  addCollectionItem,
+  updateCollectionItem,
+  deleteCollectionItem,
+} from "../../services/firebase/collections";
+
+import "./collections.css";
+
+const categoryIcons = {
+  books: BookOpen,
+  movies: Clapperboard,
+  music: Disc3,
+  games: Gamepad2,
+};
+
+const categorySingularNames = {
+  books: "Book",
+  movies: "Movie",
+  music: "Album",
+  games: "Game",
+};
+
+const emptyForm = {
+  title: "",
+  creator: "",
+  format: "",
+  genre: "",
+  platform: "",
+  owner: "Both",
+  releaseYear: "",
+  externalRating: "",
+  externalRatingSource: "",
+  maddieRating: "",
+  nickRating: "",
+  notes: "",
+  coverImageUrl: "",
+};
+
+const emptyFilters = {
+  owner: "",
+  format: "",
+  genre: "",
+  platform: "",
+  sort: "title-asc",
+};
+
+function Rating({ label, value, source }) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  return (
+    <div className="collection-rating">
+      <span>{label}</span>
+      <strong>
+        {value}
+        {label === "Internet" && source ? ` · ${source}` : ""}
+      </strong>
+    </div>
+  );
+}
+
+export default function Collections({ householdId }) {
+  const [activeCategory, setActiveCategory] = useState("books");
+  const [items, setItems] = useState([]);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(emptyFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editingItemId, setEditingItemId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!householdId) return;
+
+    setLoading(true);
+
+    const unsubscribe = subscribeToCollectionItems(
+      householdId,
+      activeCategory,
+      (newItems) => {
+        setItems(newItems);
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [householdId, activeCategory]);
+
+  const availableGenres = useMemo(() => {
+    return [
+      ...new Set(
+        items
+          .map((item) => item.genre?.trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }, [items]);
+
+  const availablePlatforms = useMemo(() => {
+    return [
+      ...new Set(
+        items
+          .map((item) => item.platform?.trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    let results = items.filter((item) => {
+      const matchesSearch =
+        !term ||
+        [
+          item.title,
+          item.creator,
+          item.genre,
+          item.format,
+          item.platform,
+          item.notes,
+          item.externalRatingSource,
+          item.releaseYear?.toString(),
+        ]
+          .filter(Boolean)
+          .some((value) =>
+            value.toString().toLowerCase().includes(term)
+          );
+
+      const matchesOwner =
+        !filters.owner || (item.owner || "Both") === filters.owner;
+
+      const matchesFormat =
+        !filters.format || item.format === filters.format;
+
+      const matchesGenre =
+        !filters.genre || item.genre === filters.genre;
+
+      const matchesPlatform =
+        !filters.platform || item.platform === filters.platform;
+
+      return (
+        matchesSearch &&
+        matchesOwner &&
+        matchesFormat &&
+        matchesGenre &&
+        matchesPlatform
+      );
+    });
+
+    results = [...results];
+
+    switch (filters.sort) {
+      case "title-desc":
+        results.sort((a, b) =>
+          (b.title || "").localeCompare(a.title || "")
+        );
+        break;
+
+      case "year-newest":
+        results.sort(
+          (a, b) =>
+            (Number(b.releaseYear) || 0) -
+            (Number(a.releaseYear) || 0)
+        );
+        break;
+
+      case "year-oldest":
+        results.sort(
+          (a, b) =>
+            (Number(a.releaseYear) || 0) -
+            (Number(b.releaseYear) || 0)
+        );
+        break;
+
+      case "rating-highest":
+        results.sort(
+          (a, b) =>
+            (Number(b.externalRating) || 0) -
+            (Number(a.externalRating) || 0)
+        );
+        break;
+
+      case "rating-lowest":
+        results.sort(
+          (a, b) =>
+            (Number(a.externalRating) || 0) -
+            (Number(b.externalRating) || 0)
+        );
+        break;
+
+      default:
+        results.sort((a, b) =>
+          (a.title || "").localeCompare(b.title || "")
+        );
+    }
+
+    return results;
+  }, [items, search, filters]);
+
+  const activeCategoryInfo = COLLECTION_CATEGORIES.find(
+    (category) => category.id === activeCategory
+  );
+
+  const ActiveIcon = categoryIcons[activeCategory];
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    filters.owner !== "" ||
+    filters.format !== "" ||
+    filters.genre !== "" ||
+    filters.platform !== "";
+
+  function updateForm(field, value) {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  }
+
+  function updateFilter(field, value) {
+    setFilters((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setFilters(emptyFilters);
+  }
+
+  function openForm() {
+    setForm(emptyForm);
+    setEditingItemId(null);
+    setError("");
+    setShowForm(true);
+  }
+
+  function openEditForm(item) {
+    setForm({
+      title: item.title || "",
+      creator: item.creator || "",
+      format: item.format || "",
+      genre: item.genre || "",
+      platform: item.platform || "",
+      owner: item.owner || "Both",
+      releaseYear: item.releaseYear ?? "",
+      externalRating: item.externalRating ?? "",
+      externalRatingSource: item.externalRatingSource || "",
+      maddieRating: item.maddieRating ?? "",
+      nickRating: item.nickRating ?? "",
+      notes: item.notes || "",
+      coverImageUrl: item.coverImageUrl || "",
+    });
+
+    setEditingItemId(item.id);
+    setError("");
+    setShowForm(true);
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+
+    if (!form.title.trim() || !form.format) {
+      setError("Please enter a title and select a format.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const itemData = {
+        ...form,
+        category: activeCategory,
+        releaseYear: form.releaseYear
+          ? Number(form.releaseYear)
+          : "",
+        externalRating: form.externalRating
+          ? Number(form.externalRating)
+          : null,
+        maddieRating: form.maddieRating
+          ? Number(form.maddieRating)
+          : null,
+        nickRating: form.nickRating
+          ? Number(form.nickRating)
+          : null,
+      };
+
+      if (editingItemId) {
+        await updateCollectionItem(
+          householdId,
+          editingItemId,
+          itemData
+        );
+      } else {
+        await addCollectionItem(householdId, itemData);
+      }
+
+      setShowForm(false);
+      setForm(emptyForm);
+      setEditingItemId(null);
+    } catch (err) {
+      console.error("Could not save collection item:", err);
+      setError("We couldn't save that item. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(itemId) {
+    const confirmed = window.confirm(
+      "Are you sure you want to remove this item?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteCollectionItem(householdId, itemId);
+    } catch (err) {
+      console.error("Could not delete collection item:", err);
+      setError("We couldn't delete that item. Please try again.");
+    }
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setForm(emptyForm);
+    setEditingItemId(null);
+    setError("");
+  }
+
+  return (
+    <div className="collections-page">
+      <div className="collections-heading">
+        <div>
+          <span className="section-eyebrow">OUR LITTLE LIBRARY</span>
+          <h1>Collections</h1>
+          <p>Everything we own, all in one place.</p>
+        </div>
+
+        <button className="add-collection-button" onClick={openForm}>
+          <Plus size={17} />
+          Add item
+        </button>
+      </div>
+
+      <div className="collection-category-tabs">
+        {COLLECTION_CATEGORIES.map((category) => {
+          const Icon = categoryIcons[category.id];
+
+          return (
+            <button
+              key={category.id}
+              className={
+                activeCategory === category.id ? "active" : ""
+              }
+              onClick={() => {
+                setActiveCategory(category.id);
+                setSearch("");
+                setFilters(emptyFilters);
+                setShowFilters(false);
+              }}
+            >
+              <Icon size={18} />
+              {category.name}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="collection-toolbar">
+        <div className="collection-count">
+          <ActiveIcon size={20} />
+          <div>
+            <strong>{filteredItems.length}</strong>
+            <span>
+              {filteredItems.length === 1 ? "item" : "items"}
+              {hasActiveFilters
+                ? ` found out of ${items.length}`
+                : ` in ${activeCategoryInfo?.name}`}
+            </span>
+          </div>
+        </div>
+
+        <div className="collection-toolbar-actions">
+          <div className="collection-search">
+            <Search size={17} />
+            <input
+              type="search"
+              placeholder={`Search ${activeCategoryInfo?.name.toLowerCase()}...`}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                className="collection-search-clear"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <button
+            className={`collection-filter-toggle ${showFilters ? "active" : ""}`}
+            onClick={() => setShowFilters((current) => !current)}
+          >
+            <SlidersHorizontal size={16} />
+            Filters
+            {(filters.owner ||
+              filters.format ||
+              filters.genre ||
+              filters.platform) && (
+              <span className="filter-indicator" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {showFilters && (
+        <div className="collection-filter-panel">
+          <div className="collection-filter-heading">
+            <div>
+              <strong>Refine your collection</strong>
+              <span>Choose one or more filters to narrow things down.</span>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                className="clear-filters-button"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          <div className="collection-filter-grid">
+            <label>
+              Owner
+              <select
+                value={filters.owner}
+                onChange={(event) =>
+                  updateFilter("owner", event.target.value)
+                }
+              >
+                <option value="">Everyone</option>
+                <option value="Both">Both</option>
+                <option value="Maddie">Maddie</option>
+                <option value="Nick">Nick</option>
+              </select>
+            </label>
+
+            <label>
+              Format
+              <select
+                value={filters.format}
+                onChange={(event) =>
+                  updateFilter("format", event.target.value)
+                }
+              >
+                <option value="">All formats</option>
+                {COLLECTION_FORMATS[activeCategory].map((format) => (
+                  <option key={format} value={format}>
+                    {format}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Genre
+              <select
+                value={filters.genre}
+                onChange={(event) =>
+                  updateFilter("genre", event.target.value)
+                }
+              >
+                <option value="">All genres</option>
+                {availableGenres.map((genre) => (
+                  <option key={genre} value={genre}>
+                    {genre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {activeCategory === "games" && (
+              <label>
+                Platform
+                <select
+                  value={filters.platform}
+                  onChange={(event) =>
+                    updateFilter("platform", event.target.value)
+                  }
+                >
+                  <option value="">All platforms</option>
+                  {availablePlatforms.map((platform) => (
+                    <option key={platform} value={platform}>
+                      {platform}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label>
+              Sort by
+              <select
+                value={filters.sort}
+                onChange={(event) =>
+                  updateFilter("sort", event.target.value)
+                }
+              >
+                <option value="title-asc">Title (A–Z)</option>
+                <option value="title-desc">Title (Z–A)</option>
+                <option value="year-newest">Release year (newest)</option>
+                <option value="year-oldest">Release year (oldest)</option>
+                <option value="rating-highest">Internet rating (highest)</option>
+                <option value="rating-lowest">Internet rating (lowest)</option>
+              </select>
+            </label>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="collection-active-filters">
+              <span>Showing filtered results</span>
+              <button onClick={clearFilters}>Reset all</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {error && !showForm && (
+        <p className="collection-error">{error}</p>
+      )}
+
+      {loading ? (
+        <div className="collection-empty">
+          <p>Gathering your collection...</p>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="collection-empty">
+          <ActiveIcon size={34} />
+          <h3>
+            {items.length > 0
+              ? "No matching items"
+              : `Your ${activeCategoryInfo?.name.toLowerCase()} collection is waiting.`}
+          </h3>
+          <p>
+            {items.length > 0
+              ? "Try changing your search or filters."
+              : "Add your first item to get things started."}
+          </p>
+          {items.length === 0 ? (
+            <button onClick={openForm}>
+              <Plus size={16} />
+              Add your first item
+            </button>
+          ) : (
+            <button onClick={clearFilters}>Clear filters</button>
+          )}
+        </div>
+      ) : (
+        <div className="collection-grid">
+          {filteredItems.map((item) => (
+            <article className="collection-item-card" key={item.id}>
+              {item.coverImageUrl ? (
+                <img
+                  className="collection-cover"
+                  src={item.coverImageUrl}
+                  alt={`${item.title} cover`}
+                />
+              ) : (
+                <div className="collection-cover-placeholder">
+                  <ActiveIcon size={34} />
+                </div>
+              )}
+
+              <div className="collection-item-content">
+                <div className="collection-item-topline">
+                  <span className="collection-format">
+                    {item.format}
+                  </span>
+
+                  <div className="collection-item-actions">
+                    <button
+                      className="collection-edit-button"
+                      aria-label={`Edit ${item.title}`}
+                      onClick={() => openEditForm(item)}
+                    >
+                      <Pencil size={15} />
+                    </button>
+
+                    <button
+                      className="collection-delete-button"
+                      aria-label={`Delete ${item.title}`}
+                      onClick={() => handleDelete(item.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+
+                <h3>{item.title}</h3>
+
+                {item.creator && (
+                  <p className="collection-creator">
+                    {item.creator}
+                  </p>
+                )}
+
+                <div className="collection-item-details">
+                  {item.genre && <span>{item.genre}</span>}
+                  {item.platform && <span>{item.platform}</span>}
+                  {item.releaseYear && (
+                    <span>{item.releaseYear}</span>
+                  )}
+                </div>
+
+                <div className="collection-owner">
+                  Owned by {item.owner || "Both"}
+                </div>
+
+                <div className="collection-ratings">
+                  <Rating
+                    label="Internet"
+                    value={item.externalRating}
+                    source={item.externalRatingSource}
+                  />
+                  <Rating
+                    label="Maddie"
+                    value={item.maddieRating}
+                  />
+                  <Rating
+                    label="Nick"
+                    value={item.nickRating}
+                  />
+                </div>
+
+                {item.notes && (
+                  <p className="collection-notes">{item.notes}</p>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {showForm && (
+        <div className="collection-modal-backdrop">
+          <div className="collection-modal">
+            <div className="collection-modal-heading">
+              <div>
+                <span className="section-eyebrow">
+                  {editingItemId
+                    ? "UPDATE OUR COLLECTION"
+                    : "ADD TO OUR COLLECTION"}
+                </span>
+
+                <h2>
+                  {editingItemId
+                    ? `Edit ${categorySingularNames[activeCategory]}`
+                    : `New ${categorySingularNames[activeCategory]}`}
+                </h2>
+              </div>
+
+              <button
+                className="collection-modal-close"
+                onClick={closeForm}
+                aria-label="Close form"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <div className="collection-form-grid">
+                <label className="full-width">
+                  Title *
+                  <input
+                    value={form.title}
+                    onChange={(e) =>
+                      updateForm("title", e.target.value)
+                    }
+                    placeholder="What is it called?"
+                    required
+                  />
+                </label>
+
+                <label className="full-width">
+                  {activeCategory === "books"
+                    ? "Author"
+                    : activeCategory === "movies"
+                      ? "Director"
+                      : activeCategory === "music"
+                        ? "Artist"
+                        : "Developer"}
+                  <input
+                    value={form.creator}
+                    onChange={(e) =>
+                      updateForm("creator", e.target.value)
+                    }
+                    placeholder="Creator"
+                  />
+                </label>
+
+                <label>
+                  Format *
+                  <select
+                    value={form.format}
+                    onChange={(e) =>
+                      updateForm("format", e.target.value)
+                    }
+                    required
+                  >
+                    <option value="">Choose format</option>
+                    {COLLECTION_FORMATS[activeCategory].map(
+                      (format) => (
+                        <option key={format} value={format}>
+                          {format}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </label>
+
+                <label>
+                  Owner
+                  <select
+                    value={form.owner}
+                    onChange={(e) =>
+                      updateForm("owner", e.target.value)
+                    }
+                  >
+                    <option>Both</option>
+                    <option>Maddie</option>
+                    <option>Nick</option>
+                  </select>
+                </label>
+
+                {activeCategory === "games" && (
+                  <label className="full-width">
+                    Platform
+                    <input
+                      value={form.platform}
+                      onChange={(e) =>
+                        updateForm("platform", e.target.value)
+                      }
+                      placeholder="e.g. Nintendo Switch, PC, PlayStation 5"
+                    />
+                  </label>
+                )}
+
+                <label>
+                  Genre
+                  <input
+                    value={form.genre}
+                    onChange={(e) =>
+                      updateForm("genre", e.target.value)
+                    }
+                    placeholder="Genre"
+                  />
+                </label>
+
+                <label>
+                  Release year
+                  <input
+                    type="number"
+                    min="1800"
+                    max="2100"
+                    value={form.releaseYear}
+                    onChange={(e) =>
+                      updateForm("releaseYear", e.target.value)
+                    }
+                    placeholder="Year"
+                  />
+                </label>
+
+                <div className="full-width collection-form-section">
+                  <h3>Ratings</h3>
+                  <p>Keep outside ratings separate from your own.</p>
+                </div>
+
+                <label>
+                  Internet rating
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={form.externalRating}
+                    onChange={(e) =>
+                      updateForm("externalRating", e.target.value)
+                    }
+                    placeholder="e.g. 8.5"
+                  />
+                </label>
+
+                <label>
+                  Rating source
+                  <input
+                    value={form.externalRatingSource}
+                    onChange={(e) =>
+                      updateForm("externalRatingSource", e.target.value)
+                    }
+                    placeholder="e.g. IMDb, Goodreads"
+                  />
+                </label>
+
+                <label>
+                  Maddie's rating
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.5"
+                    value={form.maddieRating}
+                    onChange={(e) =>
+                      updateForm("maddieRating", e.target.value)
+                    }
+                    placeholder="Out of 10"
+                  />
+                </label>
+
+                <label>
+                  Nick's rating
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.5"
+                    value={form.nickRating}
+                    onChange={(e) =>
+                      updateForm("nickRating", e.target.value)
+                    }
+                    placeholder="Out of 10"
+                  />
+                </label>
+
+                <label className="full-width">
+                  Cover image URL
+                  <input
+                    type="url"
+                    value={form.coverImageUrl}
+                    onChange={(e) =>
+                      updateForm("coverImageUrl", e.target.value)
+                    }
+                    placeholder="https://..."
+                  />
+                </label>
+
+                <label className="full-width">
+                  Notes
+                  <textarea
+                    value={form.notes}
+                    onChange={(e) =>
+                      updateForm("notes", e.target.value)
+                    }
+                    placeholder="Anything else you want to remember..."
+                    rows="3"
+                  />
+                </label>
+              </div>
+
+              {error && <p className="collection-error">{error}</p>}
+
+              <div className="collection-form-actions">
+                <button
+                  type="button"
+                  className="collection-cancel-button"
+                  onClick={closeForm}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="add-collection-button"
+                  disabled={saving}
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingItemId
+                      ? "Save changes"
+                      : "Add to collection"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

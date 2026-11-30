@@ -3,7 +3,6 @@ import {
     House,
     CheckSquare,
     Library,
-    Clapperboard,
     Utensils,
     CalendarDays,
     Settings,
@@ -16,7 +15,6 @@ const navigation = [
     { label: "Overview", icon: House },
     { label: "Tasks", icon: CheckSquare },
     { label: "Collections", icon: Library },
-    { label: "To Be Watched", icon: Clapperboard },
     { label: "Recipes", icon: Utensils },
     { label: "Calendar", icon: CalendarDays },
 ];
@@ -59,7 +57,7 @@ function Sidebar({ activeSection, onNavigate, collapsed, onToggle }) {
 
             <div className="sidebar-bottom">
                 <button
-                    className="nav-item"
+                    className={`nav-item ${activeSection === "Settings" ? "active" : ""}`}
                     onClick={() => onNavigate("Settings")}
                     title={collapsed ? "Settings" : undefined}
                 >
