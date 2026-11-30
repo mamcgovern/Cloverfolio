@@ -1,122 +1,205 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+import { useState } from "react";
+import {
+  Plus,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  BookOpen,
+  ArrowUpRight,
+  Sparkles,
+} from "lucide-react";
 
+import Sidebar from "./components/layout/Sidebar";
+import Topbar from "./components/layout/Topbar";
+import "./styles/layout.css";
+
+function Dashboard() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <div className="dashboard">
+      <section className="welcome-banner">
+        <div className="welcome-content">
+          <span className="welcome-eyebrow">
+            <Sparkles size={14} />
+            A FRESH LITTLE START
+          </span>
+          <h1>Welcome to your little corner.</h1>
           <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+            Keep track of the things you love, the things you need to do,
+            and everything in between.
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+
+        <div className="welcome-decoration">
+          <span>✿</span>
+          <span>☘</span>
+          <span>✧</span>
+        </div>
+      </section>
+
+      <div className="dashboard-heading">
+        <div>
+          <span className="section-eyebrow">YOUR HOUSEHOLD</span>
+          <h2>A little overview</h2>
+        </div>
+
+        <button className="date-button">
+          <CalendarDays size={16} />
+          Today
         </button>
-      </section>
+      </div>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <section className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-icon sage-icon">
+            <CheckCircle2 size={20} />
+          </div>
+          <span className="stat-label">Tasks to do</span>
+          <strong>0</strong>
+          <span className="stat-description">Nothing on the list yet</span>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
+
+        <div className="stat-card">
+          <div className="stat-icon pink-icon">
+            <CalendarDays size={20} />
+          </div>
+          <span className="stat-label">Upcoming events</span>
+          <strong>0</strong>
+          <span className="stat-description">Your calendar is clear</span>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon yellow-icon">
+            <BookOpen size={20} />
+          </div>
+          <span className="stat-label">In your collections</span>
+          <strong>0</strong>
+          <span className="stat-description">Your library starts here</span>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon blue-icon">
+            <Clock3 size={20} />
+          </div>
+          <span className="stat-label">Coming up</span>
+          <strong>0</strong>
+          <span className="stat-description">No upcoming reminders</span>
         </div>
       </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <section className="dashboard-content-grid">
+        <div className="dashboard-panel tasks-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="section-eyebrow">STAY ON TOP OF THINGS</span>
+              <h3>Today's tasks</h3>
+            </div>
+            <button className="text-link">
+              View all <ArrowUpRight size={15} />
+            </button>
+          </div>
+
+          <div className="empty-state">
+            <div className="empty-icon">
+              <CheckCircle2 size={25} />
+            </div>
+            <strong>Nothing to do just yet!</strong>
+            <p>Your tasks will show up here when you add them.</p>
+            <button className="add-button">
+              <Plus size={16} />
+              Add a task
+            </button>
+          </div>
+        </div>
+
+        <div className="dashboard-panel calendar-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="section-eyebrow">SAVE THE DATE</span>
+              <h3>Coming up</h3>
+            </div>
+            <CalendarDays size={19} className="muted-icon" />
+          </div>
+
+          <div className="empty-state">
+            <div className="empty-icon pink-empty">
+              <CalendarDays size={25} />
+            </div>
+            <strong>Room for something lovely</strong>
+            <p>Your upcoming events will appear here.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="dashboard-panel quick-add-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="section-eyebrow">A LITTLE SOMETHING</span>
+            <h3>Quick add</h3>
+          </div>
+        </div>
+
+        <div className="quick-add-grid">
+          <button className="quick-add-item">
+            <span className="quick-icon sage-icon"><Plus size={19} /></span>
+            <span>Add a task</span>
+          </button>
+
+          <button className="quick-add-item">
+            <span className="quick-icon pink-icon"><BookOpen size={19} /></span>
+            <span>Add to a collection</span>
+          </button>
+
+          <button className="quick-add-item">
+            <span className="quick-icon yellow-icon"><CalendarDays size={19} /></span>
+            <span>Add an event</span>
+          </button>
+
+          <button className="quick-add-item">
+            <span className="quick-icon blue-icon"><Sparkles size={19} /></span>
+            <span>Add a recipe</span>
+          </button>
+        </div>
+      </section>
+
+      <footer className="dashboard-footer">
+        <span>That's all for now.</span>
+        <span>✿</span>
+      </footer>
+    </div>
+  );
 }
 
-export default App
+function App() {
+  const [activeSection, setActiveSection] = useState("Overview");
+  const [collapsed, setCollapsed] = useState(false);
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        activeSection={activeSection}
+        onNavigate={setActiveSection}
+        collapsed={collapsed}
+        onToggle={() => setCollapsed(!collapsed)}
+      />
+
+      <main className="main-area">
+        <Topbar activeSection={activeSection} />
+
+        <div className="page-content">
+          {activeSection === "Overview" ? (
+            <Dashboard />
+          ) : (
+            <div className="coming-soon">
+              <span className="section-eyebrow">A LITTLE WORK IN PROGRESS</span>
+              <h1>{activeSection}</h1>
+              <p>We're making this space lovely. Check back soon!</p>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default App;

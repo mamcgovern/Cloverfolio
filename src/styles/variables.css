@@ -1,0 +1,39 @@
+
+:root {
+  /* Backgrounds */
+  --color-background: #F5F3ED;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #EFEEE6;
+
+  /* Sage greens */
+  --color-sage: #A7B69C;
+  --color-sage-light: #DCE4D5;
+  --color-sage-dark: #52634F;
+  --color-forest: #394B38;
+
+  /* Accent colors */
+  --color-pink: #E8C9C3;
+  --color-yellow: #E8D99F;
+  --color-blue: #C4D6DC;
+  --color-lavender: #D9D0E3;
+
+  /* Text */
+  --color-text: #33372F;
+  --color-text-muted: #85877D;
+  --color-border: #E8E6DE;
+
+  /* Typography */
+  --font-heading: "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", sans-serif;
+
+  /* Layout */
+  --sidebar-width: 250px;
+  --sidebar-collapsed-width: 76px;
+  --topbar-height: 76px;
+
+  /* Styling */
+  --radius-small: 10px;
+  --radius-medium: 16px;
+  --radius-large: 22px;
+  --shadow-soft: 0 4px 18px rgba(57, 75, 56, 0.06);
+}
