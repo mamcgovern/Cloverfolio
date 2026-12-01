@@ -1,26 +1,33 @@
 
 :root {
-  /* Backgrounds */
-  --color-background: #F5F3ED;
-  --color-surface: #FFFFFF;
-  --color-surface-soft: #EFEEE6;
+  /* Paper and background */
+  --color-background: #F3F0E7;
+  --color-surface: #FFFCF5;
+  --color-surface-soft: #EAE7DC;
+  --color-paper: #FFFCF5;
+  --color-paper-aged: #F5F0E3;
 
-  /* Sage greens */
+  /* Botanical greens */
   --color-sage: #A7B69C;
-  --color-sage-light: #DCE4D5;
-  --color-sage-dark: #52634F;
+  --color-sage-light: #DFE6D7;
+  --color-sage-dark: #64765B;
   --color-forest: #394B38;
+  --color-moss: #858B69;
+  --color-olive: #A5A17B;
 
-  /* Accent colors */
-  --color-pink: #E8C9C3;
-  --color-yellow: #E8D99F;
-  --color-blue: #C4D6DC;
-  --color-lavender: #D9D0E3;
+  /* Vintage accent colors */
+  --color-pink: #E6C8BF;
+  --color-pink-dark: #B98278;
+  --color-yellow: #E9DDAF;
+  --color-blue: #C5D5D7;
+  --color-lavender: #D8D0DC;
+  --color-terracotta: #C68E79;
 
-  /* Text */
-  --color-text: #33372F;
-  --color-text-muted: #85877D;
-  --color-border: #E8E6DE;
+  /* Text and ink */
+  --color-text: #37392F;
+  --color-text-muted: #858477;
+  --color-border: #E2DDCF;
+  --color-border-dark: #CEC8B8;
 
   /* Typography */
   --font-heading: "Playfair Display", Georgia, serif;
@@ -31,9 +38,25 @@
   --sidebar-collapsed-width: 76px;
   --topbar-height: 76px;
 
-  /* Styling */
-  --radius-small: 10px;
-  --radius-medium: 16px;
-  --radius-large: 22px;
-  --shadow-soft: 0 4px 18px rgba(57, 75, 56, 0.06);
+  /* Softer, more organic corners */
+  --radius-small: 7px;
+  --radius-medium: 12px;
+  --radius-large: 18px;
+
+  /* Shadows */
+  --shadow-soft: 0 3px 12px rgba(57, 59, 43, 0.045);
+  --shadow-medium: 0 7px 22px rgba(57, 59, 43, 0.075);
+  --shadow-lifted: 0 12px 32px rgba(57, 59, 43, 0.11);
+
+  /* Compatibility aliases for existing stylesheets */
+  --cream: var(--color-background);
+  --text: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --muted: var(--color-text-muted);
+  --border: var(--color-border);
+  --forest: var(--color-forest);
+  --sage: var(--color-sage);
+  --sage-light: var(--color-sage-light);
+  --light-sage: var(--color-sage-light);
+  --shadow: var(--shadow-soft);
 }

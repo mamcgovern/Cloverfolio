@@ -4,7 +4,6 @@ import {
   Plus,
   CalendarDays,
   CheckCircle2,
-  Clock3,
   BookOpen,
   ArrowUpRight,
   Sparkles,
@@ -28,6 +27,17 @@ import {
 
 import "./styles/layout.css";
 
+function formatTaskDate(dateString) {
+  if (!dateString) return "";
+
+  const date = new Date(`${dateString}T00:00:00`);
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
 function Dashboard({ householdId, onNavigate }) {
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(true);
@@ -46,14 +56,28 @@ function Dashboard({ householdId, onNavigate }) {
     return unsubscribe;
   }, [householdId]);
 
+  const now = new Date();
+
   const today = (() => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
   })();
+
+  const formattedDate = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+
+  const greeting =
+    now.getHours() < 12
+      ? "Good morning"
+      : now.getHours() < 17
+        ? "Good afternoon"
+        : "Good evening";
 
   const activeTasks = tasks.filter(
     (task) => task.status !== "Completed"
@@ -67,9 +91,10 @@ function Dashboard({ householdId, onNavigate }) {
     (task) => task.dueDate === today
   );
 
-  const overdueTasks = activeTasks.filter(
-    (task) => task.dueDate && task.dueDate < today
-  );
+  const upcomingTasks = activeTasks
+    .filter((task) => task.dueDate && task.dueDate > today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 3);
 
   async function handleCompleteTask(taskId) {
     try {
@@ -80,230 +105,192 @@ function Dashboard({ householdId, onNavigate }) {
   }
 
   return (
-    <div className="dashboard">
-      <section className="welcome-banner">
-        <div className="welcome-content">
-          <span className="welcome-eyebrow">
-            <Sparkles size={14} />
-            A FRESH LITTLE START
-          </span>
-          <h1>Welcome to your little corner.</h1>
-          <p>
-            Keep track of the things you love, the things you need to do,
-            and everything in between.
-          </p>
-        </div>
-
-        <div className="welcome-decoration">
-          <span>✿</span>
-          <span>☘</span>
-          <span>✧</span>
-        </div>
-      </section>
-
-      <div className="dashboard-heading">
+    <div className="dashboard-home">
+      <header className="dashboard-home-header">
         <div>
-          <span className="section-eyebrow">YOUR HOUSEHOLD</span>
-          <h2>A little overview</h2>
-        </div>
-
-        <button className="date-button">
-          <CalendarDays size={16} />
-          Today
-        </button>
-      </div>
-
-      <section className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon sage-icon">
-            <CheckCircle2 size={20} />
-          </div>
-          <span className="stat-label">Tasks to do</span>
-          <strong>{tasksLoading ? "..." : activeTasks.length}</strong>
-          <span className="stat-description">
-            {activeTasks.length === 0
-              ? "Nothing on the list yet"
-              : `${overdueTasks.length} overdue`}
+          <span className="dashboard-date">
+            <CalendarDays size={14} />
+            {formattedDate}
           </span>
+          <h1>{greeting}, you two.</h1>
+          <p>A little space for everything we're doing.</p>
         </div>
+      </header>
 
-        <div className="stat-card">
-          <div className="stat-icon pink-icon">
-            <BookOpen size={20} />
-          </div>
-          <span className="stat-label">In your collections</span>
-          <strong>0</strong>
-          <span className="stat-description">Your library starts here</span>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon yellow-icon">
-            <Clock3 size={20} />
-          </div>
-          <span className="stat-label">Tasks completed</span>
-          <strong>{tasksLoading ? "..." : completedTasks.length}</strong>
-          <span className="stat-description">Little things accomplished</span>
-        </div>
-      </section>
-
-      <section className="dashboard-content-grid">
-        <div className="dashboard-panel tasks-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="section-eyebrow">STAY ON TOP OF THINGS</span>
-              <h3>Today's tasks</h3>
+      <div className="dashboard-home-grid">
+        <main className="dashboard-main-column">
+          <section className="home-section home-tasks-section">
+            <div className="home-section-heading">
+              <h2>Today's tasks</h2>
+              <button
+                className="home-text-link"
+                onClick={() => onNavigate("Tasks")}
+              >
+                View all <ArrowUpRight size={15} />
+              </button>
             </div>
-            <button
-              className="text-link"
-              onClick={() => onNavigate("Tasks")}
-            >
-              View all <ArrowUpRight size={15} />
-            </button>
-          </div>
 
-          {tasksLoading ? (
-            <div className="empty-state">
-              <p>Loading your tasks...</p>
-            </div>
-          ) : todaysTasks.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">
-                <CheckCircle2 size={25} />
+            {tasksLoading ? (
+              <div className="home-empty">
+                Loading your tasks...
               </div>
-              <strong>Nothing to do just yet!</strong>
-              <p>Your tasks due today will show up here.</p>
-              <button
-                className="add-button"
-                onClick={() => onNavigate("Tasks")}
-              >
-                <Plus size={16} />
-                View tasks
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              {todaysTasks.map((task) => (
-                <div
-                  key={task.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "10px 0",
-                    borderBottom: "1px solid var(--border-color, #e9e7df)",
-                  }}
+            ) : todaysTasks.length === 0 ? (
+              <div className="home-empty">
+                <CheckCircle2 size={25} />
+                <strong>Nothing on the list today.</strong>
+                <span>Enjoy a little breathing room!</span>
+                <button
+                  className="home-add-link"
+                  onClick={() => onNavigate("Tasks")}
                 >
-                  <button
-                    onClick={() => handleCompleteTask(task.id)}
-                    aria-label={`Complete ${task.title}`}
-                    title="Mark as completed"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      width: "22px",
-                      height: "22px",
-                      flexShrink: 0,
-                      border: "1.5px solid var(--color-sage, #a7b69c)",
-                      borderRadius: "50%",
-                      background: "transparent",
-                      cursor: "pointer",
-                    }}
-                  />
+                  <Plus size={15} />
+                  Add a task
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="home-task-list">
+                  {todaysTasks.slice(0, 6).map((task) => (
+                    <div className="home-task-row" key={task.id}>
+                      <button
+                        className="home-task-check"
+                        onClick={() => handleCompleteTask(task.id)}
+                        aria-label={`Complete ${task.title}`}
+                        title="Mark as completed"
+                      />
 
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong style={{ display: "block", fontSize: "14px" }}>
-                      {task.title}
-                    </strong>
-                    <span style={{ fontSize: "12px", color: "var(--text-muted, #85877d)" }}>
-                      {task.assignee || "Both"}
-                      {task.priority === "High" ? " · High priority" : ""}
-                    </span>
-                  </div>
+                      <div className="home-task-info">
+                        <strong>{task.title}</strong>
+                        <span>
+                          {task.assignee || "Both"}
+                          {task.priority === "High"
+                            ? " · High priority"
+                            : ""}
+                        </span>
+                      </div>
 
-                  {task.recurrence && task.recurrence !== "none" && (
-                    <span style={{ fontSize: "11px", color: "var(--text-muted, #85877d)" }}>
-                      Repeats
-                    </span>
-                  )}
+                      {task.recurrence &&
+                        task.recurrence !== "none" && (
+                          <span className="home-task-repeat">
+                            Repeats
+                          </span>
+                        )}
+                    </div>
+                  ))}
                 </div>
-              ))}
 
+                {todaysTasks.length > 6 && (
+                  <button
+                    className="home-text-link home-more-tasks"
+                    onClick={() => onNavigate("Tasks")}
+                  >
+                    See all {todaysTasks.length} tasks
+                    <ArrowUpRight size={15} />
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        </main>
+
+        <aside className="dashboard-side-column">
+          <section className="home-section home-household-section">
+            <div className="home-section-heading">
+              <h2>Our household</h2>
+            </div>
+
+            <div className="home-stats">
+              <div className="home-stat">
+                <strong>{tasksLoading ? "—" : activeTasks.length}</strong>
+                <span>To do</span>
+              </div>
+
+              <div className="home-stat">
+                <strong>
+                  {tasksLoading ? "—" : completedTasks.length}
+                </strong>
+                <span>Completed</span>
+              </div>
+
+              <div className="home-stat">
+                <strong>{tasksLoading ? "—" : todaysTasks.length}</strong>
+                <span>Today</span>
+              </div>
+            </div>
+          </section>
+
+          <section className="home-section home-upcoming-section">
+            <div className="home-section-heading">
+              <h2>Coming up</h2>
               <button
-                className="text-link"
+                className="home-text-link"
                 onClick={() => onNavigate("Tasks")}
-                style={{ alignSelf: "flex-start", marginTop: "4px" }}
               >
-                See all tasks <ArrowUpRight size={15} />
+                All tasks <ArrowUpRight size={15} />
               </button>
             </div>
-          )}
-        </div>
 
-        <div className="dashboard-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="section-eyebrow">A LITTLE INSPIRATION</span>
-              <h3>Your little library</h3>
+            {tasksLoading ? (
+              <div className="home-empty compact">
+                Loading...
+              </div>
+            ) : upcomingTasks.length === 0 ? (
+              <div className="home-empty compact">
+                <span>No upcoming tasks yet.</span>
+              </div>
+            ) : (
+              <div className="home-upcoming-list">
+                {upcomingTasks.map((task) => (
+                  <div className="home-upcoming-row" key={task.id}>
+                    <span className="home-upcoming-date">
+                      {formatTaskDate(task.dueDate)}
+                    </span>
+                    <div>
+                      <strong>{task.title}</strong>
+                      <span>{task.assignee || "Both"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="home-section home-spaces-section">
+            <div className="home-section-heading">
+              <h2>Your spaces</h2>
             </div>
-            <BookOpen size={19} className="muted-icon" />
-          </div>
 
-          <div className="empty-state">
-            <div className="empty-icon pink-empty">
-              <BookOpen size={25} />
+            <div className="home-spaces">
+              <button
+                className="home-space-link home-space-tasks"
+                onClick={() => onNavigate("Tasks")}
+              >
+                <CheckCircle2 size={19} />
+                <span>Tasks</span>
+                <ArrowUpRight size={14} />
+              </button>
+
+              <button
+                className="home-space-link home-space-collections"
+                onClick={() => onNavigate("Collections")}
+              >
+                <BookOpen size={19} />
+                <span>Collections</span>
+                <ArrowUpRight size={14} />
+              </button>
+
+              <button
+                className="home-space-link home-space-recipes"
+                onClick={() => onNavigate("Recipes")}
+              >
+                <Sparkles size={19} />
+                <span>Recipes</span>
+                <ArrowUpRight size={14} />
+              </button>
             </div>
-            <strong>A collection of lovely things</strong>
-            <p>Your books, movies, music, and games will live here.</p>
-            <button
-              className="text-link"
-              onClick={() => onNavigate("Collections")}
-            >
-              View collections <ArrowUpRight size={15} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="dashboard-panel quick-add-panel">
-        <div className="panel-heading">
-          <div>
-            <span className="section-eyebrow">A LITTLE SOMETHING</span>
-            <h3>Quick add</h3>
-          </div>
-        </div>
-
-        <div className="quick-add-grid">
-          <button
-            className="quick-add-item"
-            onClick={() => onNavigate("Tasks")}
-          >
-            <span className="quick-icon sage-icon"><Plus size={19} /></span>
-            <span>Add a task</span>
-          </button>
-
-          <button
-            className="quick-add-item"
-            onClick={() => onNavigate("Collections")}
-          >
-            <span className="quick-icon pink-icon"><BookOpen size={19} /></span>
-            <span>Add to a collection</span>
-          </button>
-
-          <button
-            className="quick-add-item"
-            onClick={() => onNavigate("Recipes")}
-          >
-            <span className="quick-icon blue-icon"><Sparkles size={19} /></span>
-            <span>Add a recipe</span>
-          </button>
-        </div>
-      </section>
-
-      <footer className="dashboard-footer">
-        <span>That's all for now.</span>
-        <span>✿</span>
-      </footer>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -399,7 +386,9 @@ function App() {
             <Recipes householdId={householdId} />
           ) : (
             <div className="coming-soon">
-              <span className="section-eyebrow">A LITTLE WORK IN PROGRESS</span>
+              <span className="section-eyebrow">
+                A LITTLE WORK IN PROGRESS
+              </span>
               <h1>{activeSection}</h1>
               <p>We're making this space lovely. Check back soon!</p>
             </div>
