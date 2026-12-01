@@ -45,6 +45,31 @@ export const COLLECTION_FORMATS = {
   games: ["Physical", "Digital"],
 };
 
+export const COLLECTION_RATING_MAX = 5;
+export const COLLECTION_RATING_STEP = 0.5;
+
+// Validate a rating on the five-star scale
+function validateRating(value, label) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const rating = Number(value);
+
+  if (
+    !Number.isFinite(rating) ||
+    rating < 0 ||
+    rating > COLLECTION_RATING_MAX ||
+    rating * 2 !== Math.round(rating * 2)
+  ) {
+    throw new Error(
+      `${label} must be between 0 and 5 stars, in half-star increments.`
+    );
+  }
+
+  return rating;
+}
+
 // Get the Firestore collection reference
 function getItemsCollection(householdId) {
   if (!householdId) {
@@ -93,10 +118,20 @@ export async function addCollectionItem(householdId, itemData) {
     platform: itemData.platform || "",
     owner: itemData.owner || "Both",
     releaseYear: itemData.releaseYear || "",
-    externalRating: itemData.externalRating ?? null,
+    externalRating: validateRating(
+      itemData.externalRating,
+      "Internet rating"
+    ),
     externalRatingSource: itemData.externalRatingSource || "",
-    maddieRating: itemData.maddieRating ?? null,
-    nickRating: itemData.nickRating ?? null,
+    maddieRating: validateRating(
+      itemData.maddieRating,
+      "Maddie's rating"
+    ),
+    nickRating: validateRating(
+      itemData.nickRating,
+      "Nick's rating"
+    ),
+    ratingScale: 5,
     notes: itemData.notes?.trim() || "",
     coverImageUrl: itemData.coverImageUrl || "",
     createdAt: serverTimestamp(),
@@ -124,6 +159,19 @@ export async function updateCollectionItem(
 
   const updatedItem = {
     ...itemData,
+    externalRating: validateRating(
+      itemData.externalRating,
+      "Internet rating"
+    ),
+    maddieRating: validateRating(
+      itemData.maddieRating,
+      "Maddie's rating"
+    ),
+    nickRating: validateRating(
+      itemData.nickRating,
+      "Nick's rating"
+    ),
+    ratingScale: 5,
     updatedAt: serverTimestamp(),
   };
 

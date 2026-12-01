@@ -62,21 +62,70 @@ const emptyFilters = {
   sort: "title-asc",
 };
 
-function Rating({ label, value, source }) {
+// Ratings have always been entered on a 5-star scale.
+// Return the saved value as-is so existing ratings are never changed.
+function getFiveStarRating(item, field) {
+  const value = item[field];
+
   if (value === null || value === undefined || value === "") {
     return null;
   }
 
+  return Number(value);
+}
+
+
+function Rating({ label, value }) {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const rating = Math.max(0, Math.min(5, Number(value)));
+
   return (
     <div className="collection-rating">
       <span>{label}</span>
-      <strong>
-        {value}
-        {label === "Internet" && source ? ` · ${source}` : ""}
+      <strong
+        className="collection-rating-stars"
+        aria-label={`${rating} out of 5 stars`}
+        title={`${rating} out of 5 stars`}
+      >
+        {Array.from({ length: 5 }, (_, index) => {
+          const fill = Math.max(0, Math.min(1, rating - index));
+
+          return (
+            <span
+              key={index}
+              style={{
+                position: "relative",
+                display: "inline-block",
+                color: "#b8b8ae",
+              }}
+            >
+              ☆
+              {fill > 0 && (
+                <span
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    width: `${fill * 100}%`,
+                    overflow: "hidden",
+                    whiteSpace: "nowrap",
+                    color: "#394b38",
+                  }}
+                >
+                  ★
+                </span>
+              )}
+            </span>
+          );
+        })}
       </strong>
     </div>
   );
 }
+
 
 export default function Collections({ householdId }) {
   const [activeCategory, setActiveCategory] = useState("books");
@@ -198,16 +247,16 @@ export default function Collections({ householdId }) {
       case "rating-highest":
         results.sort(
           (a, b) =>
-            (Number(b.externalRating) || 0) -
-            (Number(a.externalRating) || 0)
+            (getFiveStarRating(b, "externalRating") || 0) -
+            (getFiveStarRating(a, "externalRating") || 0)
         );
         break;
 
       case "rating-lowest":
         results.sort(
           (a, b) =>
-            (Number(a.externalRating) || 0) -
-            (Number(b.externalRating) || 0)
+            (getFiveStarRating(a, "externalRating") || 0) -
+            (getFiveStarRating(b, "externalRating") || 0)
         );
         break;
 
@@ -268,10 +317,10 @@ export default function Collections({ householdId }) {
       platform: item.platform || "",
       owner: item.owner || "Both",
       releaseYear: item.releaseYear ?? "",
-      externalRating: item.externalRating ?? "",
+      externalRating: getFiveStarRating(item, "externalRating") ?? "",
       externalRatingSource: item.externalRatingSource || "",
-      maddieRating: item.maddieRating ?? "",
-      nickRating: item.nickRating ?? "",
+      maddieRating: getFiveStarRating(item, "maddieRating") ?? "",
+      nickRating: getFiveStarRating(item, "nickRating") ?? "",
       notes: item.notes || "",
       coverImageUrl: item.coverImageUrl || "",
     });
@@ -299,15 +348,16 @@ export default function Collections({ householdId }) {
         releaseYear: form.releaseYear
           ? Number(form.releaseYear)
           : "",
-        externalRating: form.externalRating
+        externalRating: form.externalRating !== ""
           ? Number(form.externalRating)
           : null,
-        maddieRating: form.maddieRating
+        maddieRating: form.maddieRating !== ""
           ? Number(form.maddieRating)
           : null,
-        nickRating: form.nickRating
+        nickRating: form.nickRating !== ""
           ? Number(form.nickRating)
           : null,
+        ratingScale: 5,
       };
 
       if (editingItemId) {
@@ -649,17 +699,16 @@ export default function Collections({ householdId }) {
 
                 <div className="collection-ratings">
                   <Rating
-                    label="Internet"
-                    value={item.externalRating}
-                    source={item.externalRatingSource}
+                    label={item.externalRatingSource || "External"}
+                    value={getFiveStarRating(item, "externalRating")}
                   />
                   <Rating
                     label="Maddie"
-                    value={item.maddieRating}
+                    value={getFiveStarRating(item, "maddieRating")}
                   />
                   <Rating
                     label="Nick"
-                    value={item.nickRating}
+                    value={getFiveStarRating(item, "nickRating")}
                   />
                 </div>
 
@@ -804,7 +853,7 @@ export default function Collections({ householdId }) {
 
                 <div className="full-width collection-form-section">
                   <h3>Ratings</h3>
-                  <p>Keep outside ratings separate from your own.</p>
+                  <p>All ratings use a 5-star scale, including half stars.</p>
                 </div>
 
                 <label>
@@ -812,12 +861,13 @@ export default function Collections({ householdId }) {
                   <input
                     type="number"
                     min="0"
-                    step="0.1"
+                    max="5"
+                    step="0.5"
                     value={form.externalRating}
                     onChange={(e) =>
                       updateForm("externalRating", e.target.value)
                     }
-                    placeholder="e.g. 8.5"
+                    placeholder="e.g. 4.5 out of 5"
                   />
                 </label>
 
@@ -837,13 +887,13 @@ export default function Collections({ householdId }) {
                   <input
                     type="number"
                     min="0"
-                    max="10"
+                    max="5"
                     step="0.5"
                     value={form.maddieRating}
                     onChange={(e) =>
                       updateForm("maddieRating", e.target.value)
                     }
-                    placeholder="Out of 10"
+                    placeholder="Out of 5 stars"
                   />
                 </label>
 
@@ -852,13 +902,13 @@ export default function Collections({ householdId }) {
                   <input
                     type="number"
                     min="0"
-                    max="10"
+                    max="5"
                     step="0.5"
                     value={form.nickRating}
                     onChange={(e) =>
                       updateForm("nickRating", e.target.value)
                     }
-                    placeholder="Out of 10"
+                    placeholder="Out of 5 stars"
                   />
                 </label>
 

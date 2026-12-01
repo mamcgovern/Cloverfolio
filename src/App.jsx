@@ -18,10 +18,77 @@ import { useAuth } from "./contexts/AuthContext";
 import { db } from "./services/firebase/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import Collections from "./features/collections/Collections";
+import Tasks from "./features/tasks/Tasks";
+import Recipes from "./features/recipes/Recipes";
+import {
+  subscribeToTasks,
+  completeTask,
+} from "./services/firebase/tasks";
 
 import "./styles/layout.css";
 
-function Dashboard() {
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function formatTaskDate(dateString) {
+  if (!dateString) return "";
+
+  return new Date(`${dateString}T12:00:00`).toLocaleDateString(
+    "en-US",
+    {
+      month: "short",
+      day: "numeric",
+    }
+  );
+}
+
+function Dashboard({ householdId, onNavigate }) {
+  const [tasks, setTasks] = useState([]);
+  const [tasksLoading, setTasksLoading] = useState(true);
+
+  useEffect(() => {
+    if (!householdId) return;
+
+    const unsubscribe = subscribeToTasks(householdId, (updatedTasks) => {
+      setTasks(updatedTasks);
+      setTasksLoading(false);
+    });
+
+    return unsubscribe;
+  }, [householdId]);
+
+  const today = getTodayDate();
+
+  const activeTasks = tasks.filter(
+    (task) => task.status !== "Completed"
+  );
+
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Completed"
+  );
+
+  const todaysTasks = activeTasks.filter(
+    (task) => task.dueDate === today
+  );
+
+  const overdueTasks = activeTasks.filter(
+    (task) => task.dueDate && task.dueDate < today
+  );
+
+  async function handleCompleteTask(taskId) {
+    try {
+      await completeTask(householdId, taskId);
+    } catch (error) {
+      console.error("Could not complete task:", error);
+    }
+  }
+
   return (
     <div className="dashboard">
       <section className="welcome-banner">
@@ -62,8 +129,12 @@ function Dashboard() {
             <CheckCircle2 size={20} />
           </div>
           <span className="stat-label">Tasks to do</span>
-          <strong>0</strong>
-          <span className="stat-description">Nothing on the list yet</span>
+          <strong>{tasksLoading ? "..." : activeTasks.length}</strong>
+          <span className="stat-description">
+            {activeTasks.length === 0
+              ? "Nothing on the list yet"
+              : `${overdueTasks.length} overdue`}
+          </span>
         </div>
 
         <div className="stat-card">
@@ -88,9 +159,9 @@ function Dashboard() {
           <div className="stat-icon blue-icon">
             <Clock3 size={20} />
           </div>
-          <span className="stat-label">Coming up</span>
-          <strong>0</strong>
-          <span className="stat-description">No upcoming reminders</span>
+          <span className="stat-label">Tasks completed</span>
+          <strong>{tasksLoading ? "..." : completedTasks.length}</strong>
+          <span className="stat-description">Little things accomplished</span>
         </div>
       </section>
 
@@ -101,22 +172,91 @@ function Dashboard() {
               <span className="section-eyebrow">STAY ON TOP OF THINGS</span>
               <h3>Today's tasks</h3>
             </div>
-            <button className="text-link">
+            <button
+              className="text-link"
+              onClick={() => onNavigate("Tasks")}
+            >
               View all <ArrowUpRight size={15} />
             </button>
           </div>
 
-          <div className="empty-state">
-            <div className="empty-icon">
-              <CheckCircle2 size={25} />
+          {tasksLoading ? (
+            <div className="empty-state">
+              <p>Loading your tasks...</p>
             </div>
-            <strong>Nothing to do just yet!</strong>
-            <p>Your tasks will show up here when you add them.</p>
-            <button className="add-button">
-              <Plus size={16} />
-              Add a task
-            </button>
-          </div>
+          ) : todaysTasks.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon">
+                <CheckCircle2 size={25} />
+              </div>
+              <strong>Nothing to do just yet!</strong>
+              <p>Your tasks due today will show up here.</p>
+              <button
+                className="add-button"
+                onClick={() => onNavigate("Tasks")}
+              >
+                <Plus size={16} />
+                View tasks
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {todaysTasks.map((task) => (
+                <div
+                  key={task.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    padding: "10px 0",
+                    borderBottom: "1px solid var(--border-color, #e9e7df)",
+                  }}
+                >
+                  <button
+                    onClick={() => handleCompleteTask(task.id)}
+                    aria-label={`Complete ${task.title}`}
+                    title="Mark as completed"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "22px",
+                      height: "22px",
+                      flexShrink: 0,
+                      border: "1.5px solid var(--color-sage, #a7b69c)",
+                      borderRadius: "50%",
+                      background: "transparent",
+                      cursor: "pointer",
+                    }}
+                  />
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ display: "block", fontSize: "14px" }}>
+                      {task.title}
+                    </strong>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted, #85877d)" }}>
+                      {task.assignee || "Both"}
+                      {task.priority === "High" ? " · High priority" : ""}
+                    </span>
+                  </div>
+
+                  {task.recurrence && task.recurrence !== "none" && (
+                    <span style={{ fontSize: "11px", color: "var(--text-muted, #85877d)" }}>
+                      Repeats
+                    </span>
+                  )}
+                </div>
+              ))}
+
+              <button
+                className="text-link"
+                onClick={() => onNavigate("Tasks")}
+                style={{ alignSelf: "flex-start", marginTop: "4px" }}
+              >
+                See all tasks <ArrowUpRight size={15} />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="dashboard-panel calendar-panel">
@@ -147,22 +287,34 @@ function Dashboard() {
         </div>
 
         <div className="quick-add-grid">
-          <button className="quick-add-item">
+          <button
+            className="quick-add-item"
+            onClick={() => onNavigate("Tasks")}
+          >
             <span className="quick-icon sage-icon"><Plus size={19} /></span>
             <span>Add a task</span>
           </button>
 
-          <button className="quick-add-item">
+          <button
+            className="quick-add-item"
+            onClick={() => onNavigate("Collections")}
+          >
             <span className="quick-icon pink-icon"><BookOpen size={19} /></span>
             <span>Add to a collection</span>
           </button>
 
-          <button className="quick-add-item">
+          <button
+            className="quick-add-item"
+            onClick={() => onNavigate("Calendar")}
+          >
             <span className="quick-icon yellow-icon"><CalendarDays size={19} /></span>
             <span>Add an event</span>
           </button>
 
-          <button className="quick-add-item">
+          <button
+            className="quick-add-item"
+            onClick={() => onNavigate("Recipes")}
+          >
             <span className="quick-icon blue-icon"><Sparkles size={19} /></span>
             <span>Add a recipe</span>
           </button>
@@ -256,9 +408,16 @@ function App() {
 
         <div className="page-content">
           {activeSection === "Overview" ? (
-            <Dashboard />
+            <Dashboard
+              householdId={householdId}
+              onNavigate={setActiveSection}
+            />
+          ) : activeSection === "Tasks" ? (
+            <Tasks householdId={householdId} />
           ) : activeSection === "Collections" ? (
             <Collections householdId={householdId} />
+          ) : activeSection === "Recipes" ? (
+            <Recipes householdId={householdId} />
           ) : (
             <div className="coming-soon">
               <span className="section-eyebrow">A LITTLE WORK IN PROGRESS</span>
