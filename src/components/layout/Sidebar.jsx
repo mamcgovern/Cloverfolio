@@ -4,7 +4,6 @@ import {
     CheckSquare,
     Library,
     Utensils,
-    CalendarDays,
     Settings,
     ChevronLeft,
     ChevronRight,
@@ -16,7 +15,6 @@ const navigation = [
     { label: "Tasks", icon: CheckSquare },
     { label: "Collections", icon: Library },
     { label: "Recipes", icon: Utensils },
-    { label: "Calendar", icon: CalendarDays },
 ];
 
 function Sidebar({ activeSection, onNavigate, collapsed, onToggle }) {
