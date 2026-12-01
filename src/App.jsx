@@ -20,10 +20,12 @@ import { doc, getDoc } from "firebase/firestore";
 import Collections from "./features/collections/Collections";
 import Tasks from "./features/tasks/Tasks";
 import Recipes from "./features/recipes/Recipes";
+import Calendar from "./features/calendar/Calendar";
 import {
   subscribeToTasks,
   completeTask,
 } from "./services/firebase/tasks";
+import { subscribeToEvents } from "./services/firebase/calendar";
 
 import "./styles/layout.css";
 
@@ -36,29 +38,89 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
-function formatTaskDate(dateString) {
+function formatEventDate(dateString) {
   if (!dateString) return "";
+
+  const today = getTodayDate();
+  const tomorrowDate = new Date(`${today}T12:00:00`);
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+
+  const tomorrow = [
+    tomorrowDate.getFullYear(),
+    String(tomorrowDate.getMonth() + 1).padStart(2, "0"),
+    String(tomorrowDate.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  if (dateString === today) return "Today";
+  if (dateString === tomorrow) return "Tomorrow";
 
   return new Date(`${dateString}T12:00:00`).toLocaleDateString(
     "en-US",
     {
+      weekday: "short",
       month: "short",
       day: "numeric",
     }
   );
 }
 
+function formatEventTime(event) {
+  if (event.allDay || !event.startTime) return "All day";
+
+  const formatTime = (time) => {
+    if (!time) return "";
+
+    const [hours, minutes] = time.split(":");
+    const date = new Date();
+    date.setHours(Number(hours), Number(minutes), 0, 0);
+
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  };
+
+  if (event.endTime) {
+    return `${formatTime(event.startTime)} – ${formatTime(event.endTime)}`;
+  }
+
+  return formatTime(event.startTime);
+}
+
 function Dashboard({ householdId, onNavigate }) {
   const [tasks, setTasks] = useState([]);
+  const [events, setEvents] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
 
   useEffect(() => {
     if (!householdId) return;
 
-    const unsubscribe = subscribeToTasks(householdId, (updatedTasks) => {
-      setTasks(updatedTasks);
-      setTasksLoading(false);
-    });
+    const unsubscribe = subscribeToTasks(
+      householdId,
+      (updatedTasks) => {
+        setTasks(updatedTasks);
+        setTasksLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [householdId]);
+
+  useEffect(() => {
+    if (!householdId) return;
+
+    const unsubscribe = subscribeToEvents(
+      householdId,
+      (updatedEvents) => {
+        setEvents(updatedEvents);
+        setEventsLoading(false);
+      },
+      (error) => {
+        console.error("Could not load dashboard events:", error);
+        setEventsLoading(false);
+      }
+    );
 
     return unsubscribe;
   }, [householdId]);
@@ -80,6 +142,10 @@ function Dashboard({ householdId, onNavigate }) {
   const overdueTasks = activeTasks.filter(
     (task) => task.dueDate && task.dueDate < today
   );
+
+  const upcomingEvents = events
+    .filter((event) => event.date >= today)
+    .slice(0, 4);
 
   async function handleCompleteTask(taskId) {
     try {
@@ -142,8 +208,12 @@ function Dashboard({ householdId, onNavigate }) {
             <CalendarDays size={20} />
           </div>
           <span className="stat-label">Upcoming events</span>
-          <strong>0</strong>
-          <span className="stat-description">Your calendar is clear</span>
+          <strong>{eventsLoading ? "..." : upcomingEvents.length}</strong>
+          <span className="stat-description">
+            {upcomingEvents.length === 1
+              ? "One thing coming up"
+              : "On your calendar"}
+          </span>
         </div>
 
         <div className="stat-card">
@@ -268,13 +338,73 @@ function Dashboard({ householdId, onNavigate }) {
             <CalendarDays size={19} className="muted-icon" />
           </div>
 
-          <div className="empty-state">
-            <div className="empty-icon pink-empty">
-              <CalendarDays size={25} />
+          {eventsLoading ? (
+            <div className="empty-state">
+              <p>Loading your events...</p>
             </div>
-            <strong>Room for something lovely</strong>
-            <p>Your upcoming events will appear here.</p>
-          </div>
+          ) : upcomingEvents.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon pink-empty">
+                <CalendarDays size={25} />
+              </div>
+              <strong>Room for something lovely</strong>
+              <p>Your upcoming events will appear here.</p>
+              <button
+                className="text-link"
+                onClick={() => onNavigate("Calendar")}
+              >
+                View calendar <ArrowUpRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              {upcomingEvents.map((event) => (
+                <div
+                  key={event.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "12px",
+                    paddingBottom: "12px",
+                    borderBottom: "1px solid var(--border-color, #e9e7df)",
+                  }}
+                >
+                  <div
+                    style={{
+                      minWidth: "54px",
+                      textAlign: "center",
+                      padding: "7px 5px",
+                      borderRadius: "8px",
+                      background: "#F5F3ED",
+                      color: "var(--deep-green, #52634f)",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {formatEventDate(event.date)}
+                  </div>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ display: "block", fontSize: "14px" }}>
+                      {event.title}
+                    </strong>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted, #85877d)" }}>
+                      {formatEventTime(event)}
+                      {event.location ? ` · ${event.location}` : ""}
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              <button
+                className="text-link"
+                onClick={() => onNavigate("Calendar")}
+                style={{ alignSelf: "flex-start" }}
+              >
+                View calendar <ArrowUpRight size={15} />
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -418,6 +548,8 @@ function App() {
             <Collections householdId={householdId} />
           ) : activeSection === "Recipes" ? (
             <Recipes householdId={householdId} />
+          ) : activeSection === "Calendar" ? (
+            <Calendar householdId={householdId} />
           ) : (
             <div className="coming-soon">
               <span className="section-eyebrow">A LITTLE WORK IN PROGRESS</span>
