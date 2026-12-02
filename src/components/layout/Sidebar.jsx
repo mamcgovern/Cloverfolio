@@ -1,6 +1,7 @@
 
 import {
     House,
+    CalendarDays,
     CheckSquare,
     Library,
     Utensils,
@@ -12,6 +13,7 @@ import {
 
 const navigation = [
     { label: "Overview", icon: House },
+    { label: "Calendar", icon: CalendarDays },
     { label: "Tasks", icon: CheckSquare },
     { label: "Collections", icon: Library },
     { label: "Recipes", icon: Utensils },

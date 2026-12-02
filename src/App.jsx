@@ -19,6 +19,7 @@ import { doc, getDoc } from "firebase/firestore";
 import Collections from "./features/collections/Collections";
 import Tasks from "./features/tasks/Tasks";
 import Recipes from "./features/recipes/Recipes";
+import Calendar from "./features/calendar/Calendar";
 
 import {
   subscribeToTasks,
@@ -87,14 +88,10 @@ function Dashboard({ householdId, onNavigate }) {
     (task) => task.status === "Completed"
   );
 
-  const todaysTasks = activeTasks.filter(
-    (task) => task.dueDate === today
-  );
-
   const upcomingTasks = activeTasks
-    .filter((task) => task.dueDate && task.dueDate > today)
+    .filter((task) => task.dueDate && task.dueDate >= today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 3);
+    .slice(0, 6);
 
   async function handleCompleteTask(taskId) {
     try {
@@ -121,7 +118,7 @@ function Dashboard({ householdId, onNavigate }) {
         <main className="dashboard-main-column">
           <section className="home-section home-tasks-section">
             <div className="home-section-heading">
-              <h2>Today's tasks</h2>
+              <h2>Upcoming tasks</h2>
               <button
                 className="home-text-link"
                 onClick={() => onNavigate("Tasks")}
@@ -134,11 +131,11 @@ function Dashboard({ householdId, onNavigate }) {
               <div className="home-empty">
                 Loading your tasks...
               </div>
-            ) : todaysTasks.length === 0 ? (
+            ) : upcomingTasks.length === 0 ? (
               <div className="home-empty">
                 <CheckCircle2 size={25} />
-                <strong>Nothing on the list today.</strong>
-                <span>Enjoy a little breathing room!</span>
+                <strong>Nothing coming up.</strong>
+                <span>Looks like you've got some breathing room!</span>
                 <button
                   className="home-add-link"
                   onClick={() => onNavigate("Tasks")}
@@ -148,47 +145,34 @@ function Dashboard({ householdId, onNavigate }) {
                 </button>
               </div>
             ) : (
-              <>
-                <div className="home-task-list">
-                  {todaysTasks.slice(0, 6).map((task) => (
-                    <div className="home-task-row" key={task.id}>
-                      <button
-                        className="home-task-check"
-                        onClick={() => handleCompleteTask(task.id)}
-                        aria-label={`Complete ${task.title}`}
-                        title="Mark as completed"
-                      />
+              <div className="home-task-list">
+                {upcomingTasks.map((task) => (
+                  <div className="home-task-row" key={task.id}>
+                    <button
+                      className="home-task-check"
+                      onClick={() => handleCompleteTask(task.id)}
+                      aria-label={`Complete ${task.title}`}
+                      title="Mark as completed"
+                    />
 
-                      <div className="home-task-info">
-                        <strong>{task.title}</strong>
-                        <span>
-                          {task.assignee || "Both"}
-                          {task.priority === "High"
-                            ? " · High priority"
-                            : ""}
-                        </span>
-                      </div>
-
-                      {task.recurrence &&
-                        task.recurrence !== "none" && (
-                          <span className="home-task-repeat">
-                            Repeats
-                          </span>
-                        )}
+                    <div className="home-task-info">
+                      <strong>{task.title}</strong>
+                      <span>
+                        {task.assignee || "Both"}
+                        {task.priority === "High"
+                          ? " · High priority"
+                          : ""}
+                      </span>
                     </div>
-                  ))}
-                </div>
 
-                {todaysTasks.length > 6 && (
-                  <button
-                    className="home-text-link home-more-tasks"
-                    onClick={() => onNavigate("Tasks")}
-                  >
-                    See all {todaysTasks.length} tasks
-                    <ArrowUpRight size={15} />
-                  </button>
-                )}
-              </>
+                    <span className="home-upcoming-date">
+                      {task.dueDate === today
+                        ? "Today"
+                        : formatTaskDate(task.dueDate)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         </main>
@@ -213,8 +197,10 @@ function Dashboard({ householdId, onNavigate }) {
               </div>
 
               <div className="home-stat">
-                <strong>{tasksLoading ? "—" : todaysTasks.length}</strong>
-                <span>Today</span>
+                <strong>
+                  {tasksLoading ? "—" : upcomingTasks.length}
+                </strong>
+                <span>Upcoming</span>
               </div>
             </div>
           </section>
@@ -240,7 +226,7 @@ function Dashboard({ householdId, onNavigate }) {
               </div>
             ) : (
               <div className="home-upcoming-list">
-                {upcomingTasks.map((task) => (
+                {upcomingTasks.slice(0, 3).map((task) => (
                   <div className="home-upcoming-row" key={task.id}>
                     <span className="home-upcoming-date">
                       {formatTaskDate(task.dueDate)}
@@ -377,6 +363,11 @@ function App() {
             <Dashboard
               householdId={householdId}
               onNavigate={setActiveSection}
+            />
+          ) : activeSection === "Calendar" ? (
+            <Calendar
+              householdId={householdId}
+              userId={user.uid}
             />
           ) : activeSection === "Tasks" ? (
             <Tasks householdId={householdId} />
