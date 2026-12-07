@@ -1,26 +1,37 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check,
+  CalendarDays,
   CheckCircle2,
   Circle,
   Clock3,
+  Folder,
+  Hash,
+  Inbox,
   ListTodo,
+  Pencil,
   Plus,
+  Repeat,
   Search,
   SlidersHorizontal,
-  X,
-  Pencil,
+  Tag,
   Trash2,
-  Repeat,
-  CalendarDays,
+  X,
 } from "lucide-react";
 
 import {
-  TASK_CATEGORIES,
   TASK_PRIORITIES,
   TASK_ASSIGNEES,
   TASK_RECURRENCES,
+  DEFAULT_TASK_BOARD,
+  initializeTaskBoards,
+  subscribeToTaskBoards,
+  addTaskBoard,
+  updateTaskBoard,
+  deleteTaskBoard,
+  addTaskSection,
+  updateTaskSection,
+  deleteTaskSection,
   subscribeToTasks,
   addTask,
   updateTask,
@@ -36,16 +47,16 @@ const emptyForm = {
   dueDate: "",
   assignee: "Both",
   priority: "Normal",
-  category: "Household",
   status: "To do",
   recurrence: "none",
+  boardId: "",
+  sectionId: "",
+  tags: "",
 };
 
 const emptyFilters = {
   assignee: "",
   priority: "",
-  category: "",
-  status: "active",
 };
 
 function formatDate(dateString) {
@@ -78,11 +89,31 @@ function getDueDateStatus(dateString, status) {
   return "";
 }
 
+function parseTags(value) {
+  return [...new Set(
+    value
+      .split(",")
+      .map((tag) => tag.trim().replace(/^#/, ""))
+      .filter(Boolean)
+  )];
+}
+
+function getTaskTags(task) {
+  if (Array.isArray(task.tags)) return task.tags;
+  return [];
+}
+
 export default function Tasks({ householdId }) {
   const [tasks, setTasks] = useState([]);
+  const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(emptyFilters);
+  const [sortBy, setSortBy] = useState("manual");
+  const [selectedView, setSelectedView] = useState("board");
+  const [selectedBoardId, setSelectedBoardId] = useState("inbox");
+  const [selectedTag, setSelectedTag] = useState("");
+
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
@@ -90,20 +121,82 @@ export default function Tasks({ householdId }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const [showBoardForm, setShowBoardForm] = useState(false);
+  const [editingBoardId, setEditingBoardId] = useState(null);
+  const [boardName, setBoardName] = useState("");
+  const [boardSaving, setBoardSaving] = useState(false);
+
+  const [showSectionForm, setShowSectionForm] = useState(false);
+  const [sectionBoardId, setSectionBoardId] = useState("");
+  const [sectionName, setSectionName] = useState("");
+  const [sectionSaving, setSectionSaving] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteDestinationId, setDeleteDestinationId] = useState("");
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   useEffect(() => {
     if (!householdId) return;
 
-    setLoading(true);
+    let unsubscribeTasks;
+    let unsubscribeBoards;
+    let cancelled = false;
 
-    const unsubscribe = subscribeToTasks(
-      householdId,
-      (newTasks) => {
-        setTasks(newTasks);
+    async function initialize() {
+      setLoading(true);
+
+      try {
+        await initializeTaskBoards(householdId);
+
+        if (cancelled) return;
+
+        unsubscribeTasks = subscribeToTasks(
+          householdId,
+          (newTasks) => {
+            setTasks(newTasks);
+            setLoading(false);
+          }
+        );
+
+        unsubscribeBoards = subscribeToTaskBoards(
+          householdId,
+          (newBoards) => {
+            setBoards(newBoards);
+
+            setSelectedBoardId((current) => {
+              if (
+                current === "all" ||
+                current === "today" ||
+                current === "upcoming" ||
+                current === "completed" ||
+                current === "tags"
+              ) {
+                return current;
+              }
+
+              return newBoards.some((board) => board.id === current)
+                ? current
+                : newBoards.find((board) => board.id === "inbox")?.id ||
+                  newBoards[0]?.id ||
+                  DEFAULT_TASK_BOARD.id;
+            });
+          }
+        );
+      } catch (err) {
+        console.error("Could not initialize tasks:", err);
+        setError("We couldn't load your task boards. Please refresh.");
         setLoading(false);
       }
-    );
+    }
 
-    return unsubscribe;
+    initialize();
+
+    return () => {
+      cancelled = true;
+      unsubscribeTasks?.();
+      unsubscribeBoards?.();
+    };
   }, [householdId]);
 
   const activeTasks = tasks.filter(
@@ -114,13 +207,41 @@ export default function Tasks({ householdId }) {
     (task) => task.status === "Completed"
   );
 
+  const allTags = useMemo(() => {
+    const tags = new Set();
+
+    tasks.forEach((task) => {
+      getTaskTags(task).forEach((tag) => tags.add(tag));
+    });
+
+    return [...tags].sort((a, b) => a.localeCompare(b));
+  }, [tasks]);
+
+  const orderedBoards = useMemo(() => {
+    return [...boards].sort((a, b) => {
+      if (a.id === "inbox") return -1;
+      if (b.id === "inbox") return 1;
+      return 0;
+    });
+  }, [boards]);
+
+  const selectedBoard = boards.find(
+    (board) => board.id === selectedBoardId
+  );
+
   const filteredTasks = useMemo(() => {
     const term = search.trim().toLowerCase();
 
-    return tasks.filter((task) => {
+    let result = tasks.filter((task) => {
+      const taskTags = getTaskTags(task);
+
       const matchesSearch =
         !term ||
-        [task.title, task.description, task.category]
+        [
+          task.title,
+          task.description,
+          ...taskTags,
+        ]
           .filter(Boolean)
           .some((value) =>
             value.toLowerCase().includes(term)
@@ -132,32 +253,70 @@ export default function Tasks({ householdId }) {
       const matchesPriority =
         !filters.priority || task.priority === filters.priority;
 
-      const matchesCategory =
-        !filters.category || task.category === filters.category;
+      const matchesTag =
+        !selectedTag || taskTags.includes(selectedTag);
 
-      const matchesStatus =
-        filters.status === "all" ||
-        (filters.status === "active" &&
-          task.status !== "Completed") ||
-        (filters.status === "completed" &&
-          task.status === "Completed");
+      const matchesView =
+        selectedView === "all" ||
+        (selectedView === "today" &&
+          task.status !== "Completed" &&
+          task.dueDate === new Date().toLocaleDateString("en-CA")) ||
+        (selectedView === "upcoming" &&
+          task.status !== "Completed" &&
+          task.dueDate &&
+          task.dueDate > new Date().toLocaleDateString("en-CA")) ||
+        (selectedView === "completed" &&
+          task.status === "Completed") ||
+        (selectedView === "tags" && matchesTag) ||
+        (selectedView === "board" &&
+          task.boardId === selectedBoardId);
 
       return (
         matchesSearch &&
         matchesAssignee &&
         matchesPriority &&
-        matchesCategory &&
-        matchesStatus
+        matchesView &&
+        matchesTag
       );
     });
-  }, [tasks, search, filters]);
 
-  const hasActiveFilters =
-    search.trim() !== "" ||
-    filters.assignee !== "" ||
-    filters.priority !== "" ||
-    filters.category !== "" ||
-    filters.status !== "active";
+    if (sortBy === "dueDate") {
+      result = [...result].sort((a, b) => {
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+    }
+
+    if (sortBy === "priority") {
+      const priorityOrder = {
+        High: 0,
+        Normal: 1,
+        Low: 2,
+      };
+
+      result = [...result].sort(
+        (a, b) =>
+          (priorityOrder[a.priority] ?? 1) -
+          (priorityOrder[b.priority] ?? 1)
+      );
+    }
+
+    return result;
+  }, [
+    tasks,
+    search,
+    filters,
+    selectedView,
+    selectedBoardId,
+    selectedTag,
+    sortBy,
+  ]);
+
+  const overdueCount = activeTasks.filter(
+    (task) =>
+      getDueDateStatus(task.dueDate, task.status) === "overdue"
+  ).length;
 
   function updateForm(field, value) {
     setForm((current) => ({
@@ -176,10 +335,28 @@ export default function Tasks({ householdId }) {
   function clearFilters() {
     setSearch("");
     setFilters(emptyFilters);
+    setSelectedTag("");
   }
 
-  function openAddForm() {
-    setForm(emptyForm);
+  function openAddForm(boardId = selectedBoardId, sectionId = "") {
+    const board = boards.find((item) => item.id === boardId);
+    const firstSection = board?.sections?.[0];
+
+    setForm({
+      ...emptyForm,
+      boardId:
+        boardId === "all" ||
+        boardId === "today" ||
+        boardId === "upcoming" ||
+        boardId === "completed" ||
+        boardId === "tags"
+          ? boards.find((item) => item.id === "inbox")?.id ||
+            boards[0]?.id ||
+            "inbox"
+          : boardId,
+      sectionId: sectionId || firstSection?.id || "tasks",
+    });
+
     setEditingTaskId(null);
     setError("");
     setShowForm(true);
@@ -192,9 +369,11 @@ export default function Tasks({ householdId }) {
       dueDate: task.dueDate || "",
       assignee: task.assignee || "Both",
       priority: task.priority || "Normal",
-      category: task.category || "Household",
       status: task.status || "To do",
       recurrence: task.recurrence || "none",
+      boardId: task.boardId || boards[0]?.id || "inbox",
+      sectionId: task.sectionId || "tasks",
+      tags: getTaskTags(task).join(", "),
     });
 
     setEditingTaskId(task.id);
@@ -218,6 +397,11 @@ export default function Tasks({ householdId }) {
       return;
     }
 
+    if (!form.boardId || !form.sectionId) {
+      setError("Choose a board and section for this task.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -226,14 +410,14 @@ export default function Tasks({ householdId }) {
         title: form.title.trim(),
         description: form.description.trim(),
         dueDate: form.dueDate || "",
+        tags: parseTags(form.tags),
       };
 
+      delete taskData.tagsString;
+      delete taskData.category;
+
       if (editingTaskId) {
-        await updateTask(
-          householdId,
-          editingTaskId,
-          taskData
-        );
+        await updateTask(householdId, editingTaskId, taskData);
       } else {
         await addTask(householdId, taskData);
       }
@@ -278,16 +462,361 @@ export default function Tasks({ householdId }) {
     }
   }
 
+  function openNewBoardForm() {
+    setEditingBoardId(null);
+    setBoardName("");
+    setShowBoardForm(true);
+  }
+
+  function openEditBoardForm(board) {
+    if (board.id === "inbox") return;
+
+    setEditingBoardId(board.id);
+    setBoardName(board.name);
+    setShowBoardForm(true);
+  }
+
+  async function handleBoardSubmit(event) {
+    event.preventDefault();
+
+    if (!boardName.trim()) return;
+
+    setBoardSaving(true);
+
+    try {
+      if (editingBoardId) {
+        await updateTaskBoard(householdId, editingBoardId, {
+          name: boardName.trim(),
+        });
+      } else {
+        const newBoard = await addTaskBoard(householdId, {
+          name: boardName.trim(),
+          sections: [
+            {
+              id: crypto.randomUUID(),
+              name: "Tasks",
+              order: 0,
+            },
+          ],
+        });
+
+        if (newBoard?.id) {
+          setSelectedBoardId(newBoard.id);
+          setSelectedView("board");
+        }
+      }
+
+      setShowBoardForm(false);
+      setBoardName("");
+      setEditingBoardId(null);
+    } catch (err) {
+      console.error("Could not save board:", err);
+      setError("We couldn't save that board. Please try again.");
+    } finally {
+      setBoardSaving(false);
+    }
+  }
+
+  function openDeleteBoard(board) {
+    if (board.id === "inbox" || boards.length <= 1) return;
+
+    const destinations = boards.filter(
+      (item) => item.id !== board.id
+    );
+
+    setDeleteTarget({
+      type: "board",
+      board,
+      destinations,
+    });
+    setDeleteDestinationId(destinations[0]?.id || "");
+    setDeleteError("");
+  }
+
+  function openDeleteSection(board, section) {
+    if (!board.sections || board.sections.length <= 1) return;
+
+    const destinations = board.sections.filter(
+      (item) => item.id !== section.id
+    );
+
+    setDeleteTarget({
+      type: "section",
+      board,
+      section,
+      destinations,
+    });
+    setDeleteDestinationId(destinations[0]?.id || "");
+    setDeleteError("");
+  }
+
+  function closeDeleteModal() {
+    if (deleteSaving) return;
+
+    setDeleteTarget(null);
+    setDeleteDestinationId("");
+    setDeleteError("");
+  }
+
+  async function handleConfirmDelete(event) {
+    event.preventDefault();
+
+    if (!deleteTarget || !deleteDestinationId) return;
+
+    const destination = deleteTarget.destinations.find(
+      (item) => item.id === deleteDestinationId
+    );
+
+    if (!destination) {
+      setDeleteError("Please choose a valid destination.");
+      return;
+    }
+
+    setDeleteSaving(true);
+    setDeleteError("");
+
+    try {
+      if (deleteTarget.type === "board") {
+        await deleteTaskBoard(
+          householdId,
+          deleteTarget.board.id,
+          destination.id
+        );
+
+        setSelectedBoardId(destination.id);
+        setSelectedView("board");
+      } else {
+        await deleteTaskSection(
+          householdId,
+          deleteTarget.board.id,
+          deleteTarget.section.id,
+          destination.id
+        );
+      }
+
+      setDeleteTarget(null);
+      setDeleteDestinationId("");
+    } catch (err) {
+      console.error(
+        `Could not delete ${deleteTarget.type}:`,
+        err
+      );
+      setDeleteError(
+        `We couldn't delete that ${deleteTarget.type}. Please try again.`
+      );
+    } finally {
+      setDeleteSaving(false);
+    }
+  }
+
+  function handleAddSection(board) {
+    setSectionBoardId(board.id);
+    setSectionName("");
+    setShowSectionForm(true);
+  }
+
+  function closeSectionForm() {
+    setShowSectionForm(false);
+    setSectionBoardId("");
+    setSectionName("");
+  }
+
+  async function handleSectionSubmit(event) {
+    event.preventDefault();
+
+    if (!sectionName.trim()) return;
+
+    const board = boards.find(
+      (item) => item.id === sectionBoardId
+    );
+
+    if (!board) {
+      setError("We couldn't find that board. Please try again.");
+      return;
+    }
+
+    setSectionSaving(true);
+    setError("");
+
+    try {
+      await addTaskSection(
+        householdId,
+        board.id,
+        sectionName.trim()
+      );
+
+      closeSectionForm();
+    } catch (err) {
+      console.error("Could not add section:", err);
+      setError("We couldn't add that section. Please try again.");
+    } finally {
+      setSectionSaving(false);
+    }
+  }
+
+  async function handleRenameSection(board, section) {
+    const name = window.prompt("Rename this section:", section.name);
+
+    if (!name?.trim()) return;
+
+    try {
+      await updateTaskSection(
+        householdId,
+        board.id,
+        section.id,
+        { name: name.trim() }
+      );
+    } catch (err) {
+      console.error("Could not rename section:", err);
+      setError("We couldn't rename that section. Please try again.");
+    }
+  }
+
+  const viewTitle = {
+    all: "All tasks",
+    today: "Today",
+    upcoming: "Upcoming",
+    completed: "Completed",
+    tags: "Tasks by tag",
+  };
+
+  const displayedTitle =
+    selectedView === "board"
+      ? selectedBoard?.name || "Tasks"
+      : viewTitle[selectedView];
+
+  const sectionsToDisplay =
+    selectedView === "board"
+      ? selectedBoard?.sections || []
+      : [];
+
+  function renderTask(task) {
+    const dueStatus = getDueDateStatus(
+      task.dueDate,
+      task.status
+    );
+
+    return (
+      <article
+        className={`task-card ${task.status === "Completed" ? "completed" : ""}`}
+        key={task.id}
+      >
+        <button
+          className="task-complete-button"
+          onClick={() => handleComplete(task)}
+          aria-label={
+            task.status === "Completed"
+              ? `Reopen ${task.title}`
+              : `Complete ${task.title}`
+          }
+        >
+          {task.status === "Completed" ? (
+            <CheckCircle2 size={21} />
+          ) : (
+            <Circle size={21} />
+          )}
+        </button>
+
+        <div className="task-card-content">
+          <div className="task-card-title-row">
+            <h3>{task.title}</h3>
+            <span
+              className={`task-priority priority-${(task.priority || "Normal").toLowerCase()}`}
+            >
+              {task.priority || "Normal"}
+            </span>
+          </div>
+
+          {task.description && (
+            <p className="task-description">
+              {task.description}
+            </p>
+          )}
+
+          <div className="task-meta">
+            <span>{task.assignee || "Both"}</span>
+
+            {task.dueDate && (
+              <span className={`task-due-date ${dueStatus}`}>
+                <CalendarDays size={13} />
+                {formatDate(task.dueDate)}
+              </span>
+            )}
+
+            {task.recurrence && task.recurrence !== "none" && (
+              <span className="task-recurring">
+                <Repeat size={13} />
+                {task.recurrence}
+              </span>
+            )}
+
+            {task.status === "In progress" && (
+              <span className="task-in-progress">
+                In progress
+              </span>
+            )}
+          </div>
+
+          {getTaskTags(task).length > 0 && (
+            <div className="task-tags">
+              {getTaskTags(task).map((tag) => (
+                <button
+                  type="button"
+                  className="task-tag"
+                  key={tag}
+                  onClick={() => {
+                    setSelectedTag(tag);
+                    setSelectedView("tags");
+                  }}
+                >
+                  <Hash size={11} />
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="task-card-actions">
+          <button
+            onClick={() => openEditForm(task)}
+            aria-label={`Edit ${task.title}`}
+          >
+            <Pencil size={15} />
+          </button>
+
+          <button
+            onClick={() => handleDelete(task)}
+            aria-label={`Delete ${task.title}`}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  const deleteTaskCount = deleteTarget
+    ? tasks.filter((task) =>
+        deleteTarget.type === "board"
+          ? task.boardId === deleteTarget.board.id
+          : task.boardId === deleteTarget.board.id &&
+            task.sectionId === deleteTarget.section.id
+      ).length
+    : 0;
+
   return (
     <div className="tasks-page">
       <div className="tasks-heading">
         <div>
-          <span className="section-eyebrow">OUR LITTLE TO-DO LIST</span>
           <h1>Tasks</h1>
-          <p>A little progress adds up to a lot.</p>
+          <p>Keep track of the little things that make life run.</p>
         </div>
 
-        <button className="add-task-button" onClick={openAddForm}>
+        <button
+          className="add-task-button"
+          onClick={() => openAddForm()}
+        >
           <Plus size={17} />
           Add task
         </button>
@@ -309,13 +838,7 @@ export default function Tasks({ householdId }) {
             <Clock3 size={19} />
           </div>
           <div>
-            <strong>
-              {activeTasks.filter(
-                (task) =>
-                  getDueDateStatus(task.dueDate, task.status) ===
-                  "overdue"
-              ).length}
-            </strong>
+            <strong>{overdueCount}</strong>
             <span>Overdue</span>
           </div>
         </div>
@@ -331,278 +854,381 @@ export default function Tasks({ householdId }) {
         </div>
       </div>
 
-      <div className="tasks-toolbar">
-        <div className="tasks-view-tabs">
-          <button
-            className={filters.status === "active" ? "active" : ""}
-            onClick={() => updateFilter("status", "active")}
-          >
-            To do
-            <span>{activeTasks.length}</span>
-          </button>
+      <div className="tasks-workspace">
+        <aside className="tasks-sidebar">
+          <div className="tasks-sidebar-group">
+            <span className="tasks-sidebar-label">SMART LISTS</span>
 
-          <button
-            className={filters.status === "all" ? "active" : ""}
-            onClick={() => updateFilter("status", "all")}
-          >
-            All tasks
-            <span>{tasks.length}</span>
-          </button>
+            <button
+              className={`tasks-sidebar-item ${selectedView === "all" ? "active" : ""}`}
+              onClick={() => setSelectedView("all")}
+            >
+              <ListTodo size={17} />
+              <span>All tasks</span>
+              <small>{activeTasks.length}</small>
+            </button>
 
-          <button
-            className={filters.status === "completed" ? "active" : ""}
-            onClick={() => updateFilter("status", "completed")}
-          >
-            Completed
-            <span>{completedTasks.length}</span>
-          </button>
-        </div>
+            <button
+              className={`tasks-sidebar-item ${selectedView === "today" ? "active" : ""}`}
+              onClick={() => setSelectedView("today")}
+            >
+              <CalendarDays size={17} />
+              <span>Today</span>
+              <small>
+                {activeTasks.filter(
+                  (task) =>
+                    task.dueDate ===
+                    new Date().toLocaleDateString("en-CA")
+                ).length}
+              </small>
+            </button>
 
-        <div className="tasks-toolbar-actions">
-          <div className="tasks-search">
-            <Search size={17} />
-            <input
-              type="search"
-              placeholder="Search tasks..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
+            <button
+              className={`tasks-sidebar-item ${selectedView === "upcoming" ? "active" : ""}`}
+              onClick={() => setSelectedView("upcoming")}
+            >
+              <Clock3 size={17} />
+              <span>Upcoming</span>
+            </button>
+
+            <button
+              className={`tasks-sidebar-item ${selectedView === "completed" ? "active" : ""}`}
+              onClick={() => setSelectedView("completed")}
+            >
+              <CheckCircle2 size={17} />
+              <span>Completed</span>
+              <small>{completedTasks.length}</small>
+            </button>
+          </div>
+
+          <div className="tasks-sidebar-group">
+            <div className="tasks-sidebar-group-heading">
+              <span className="tasks-sidebar-label">MY BOARDS</span>
               <button
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
+                onClick={openNewBoardForm}
+                aria-label="Add board"
+                title="Add board"
               >
-                <X size={15} />
+                <Plus size={16} />
+              </button>
+            </div>
+
+            {orderedBoards.map((board) => (
+              <div
+                className={`tasks-sidebar-board ${selectedView === "board" && selectedBoardId === board.id ? "active" : ""}`}
+                key={board.id}
+              >
+                <button
+                  className="tasks-sidebar-item"
+                  onClick={() => {
+                    setSelectedView("board");
+                    setSelectedBoardId(board.id);
+                    setSelectedTag("");
+                  }}
+                >
+                  {board.id === "inbox" ? (
+                    <Inbox size={17} />
+                  ) : (
+                    <Folder size={17} />
+                  )}
+                  <span>{board.name}</span>
+                  <small>
+                    {activeTasks.filter(
+                      (task) => task.boardId === board.id
+                    ).length}
+                  </small>
+                </button>
+
+                {board.id !== "inbox" && (
+                  <div className="tasks-board-menu">
+                    <button
+                      onClick={() => openEditBoardForm(board)}
+                      title="Rename board"
+                      aria-label={`Rename ${board.name}`}
+                    >
+                      <Pencil size={13} />
+                    </button>
+
+                    {boards.length > 1 && (
+                      <button
+                        onClick={() => openDeleteBoard(board)}
+                        title="Delete board"
+                        aria-label={`Delete ${board.name}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="tasks-sidebar-group">
+            <button
+              className={`tasks-sidebar-item ${selectedView === "tags" ? "active" : ""}`}
+              onClick={() => {
+                setSelectedView("tags");
+                setSelectedTag("");
+              }}
+            >
+              <Tag size={17} />
+              <span>Tags</span>
+              <small>{allTags.length}</small>
+            </button>
+
+            {selectedView === "tags" && allTags.length > 0 && (
+              <div className="tasks-tag-list">
+                {allTags.map((tag) => (
+                  <button
+                    key={tag}
+                    className={selectedTag === tag ? "active" : ""}
+                    onClick={() => setSelectedTag(tag)}
+                  >
+                    <Hash size={12} />
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <main className="tasks-main">
+          <div className="tasks-main-heading">
+            <div>
+              <h2>{displayedTitle}</h2>
+              <span>
+                {filteredTasks.length}{" "}
+                {filteredTasks.length === 1 ? "task" : "tasks"}
+                {selectedTag ? ` tagged ${selectedTag}` : ""}
+              </span>
+            </div>
+
+            {selectedView === "board" && selectedBoard && (
+              <button
+                className="tasks-add-section-button"
+                onClick={() => handleAddSection(selectedBoard)}
+              >
+                <Plus size={15} />
+                Add section
               </button>
             )}
           </div>
 
-          <button
-            className={`tasks-filter-toggle ${showFilters ? "active" : ""}`}
-            onClick={() => setShowFilters((current) => !current)}
-          >
-            <SlidersHorizontal size={16} />
-            Filters
-          </button>
-        </div>
-      </div>
-
-      {showFilters && (
-        <div className="tasks-filter-panel">
-          <div className="tasks-filter-heading">
-            <strong>Refine your tasks</strong>
-            {hasActiveFilters && (
-              <button onClick={clearFilters}>Clear filters</button>
-            )}
-          </div>
-
-          <div className="tasks-filter-grid">
-            <label>
-              Assigned to
-              <select
-                value={filters.assignee}
-                onChange={(event) =>
-                  updateFilter("assignee", event.target.value)
-                }
-              >
-                <option value="">Everyone</option>
-                {TASK_ASSIGNEES.map((assignee) => (
-                  <option key={assignee} value={assignee}>
-                    {assignee}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Priority
-              <select
-                value={filters.priority}
-                onChange={(event) =>
-                  updateFilter("priority", event.target.value)
-                }
-              >
-                <option value="">All priorities</option>
-                {TASK_PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Category
-              <select
-                value={filters.category}
-                onChange={(event) =>
-                  updateFilter("category", event.target.value)
-                }
-              >
-                <option value="">All categories</option>
-                {TASK_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
-      )}
-
-      {error && !showForm && (
-        <p className="tasks-error">{error}</p>
-      )}
-
-      <div className="tasks-list-heading">
-        <div>
-          <h2>
-            {filters.status === "completed"
-              ? "Completed tasks"
-              : filters.status === "all"
-                ? "All tasks"
-                : "Your tasks"}
-          </h2>
-          <span>
-            {filteredTasks.length}{" "}
-            {filteredTasks.length === 1 ? "task" : "tasks"}
-          </span>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="tasks-empty">
-          <p>Gathering your tasks...</p>
-        </div>
-      ) : filteredTasks.length === 0 ? (
-        <div className="tasks-empty">
-          <CheckCircle2 size={34} />
-          <h3>
-            {tasks.length === 0
-              ? "A fresh start!"
-              : "No tasks found"}
-          </h3>
-          <p>
-            {tasks.length === 0
-              ? "Add a task whenever something needs doing."
-              : "Try changing your search or filters."}
-          </p>
-          {tasks.length === 0 ? (
-            <button onClick={openAddForm}>
-              <Plus size={16} />
-              Add your first task
-            </button>
-          ) : (
-            <button onClick={clearFilters}>Clear filters</button>
-          )}
-        </div>
-      ) : (
-        <div className="tasks-list">
-          {filteredTasks.map((task) => {
-            const dueStatus = getDueDateStatus(
-              task.dueDate,
-              task.status
-            );
-
-            return (
-              <article
-                className={`task-card ${task.status === "Completed" ? "completed" : ""}`}
-                key={task.id}
-              >
+          <div className="tasks-toolbar">
+            <div className="tasks-search">
+              <Search size={16} />
+              <input
+                type="search"
+                placeholder="Search tasks and tags..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {search && (
                 <button
-                  className="task-complete-button"
-                  onClick={() => handleComplete(task)}
-                  aria-label={
-                    task.status === "Completed"
-                      ? `Reopen ${task.title}`
-                      : `Complete ${task.title}`
-                  }
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
                 >
-                  {task.status === "Completed" ? (
-                    <CheckCircle2 size={22} />
-                  ) : (
-                    <Circle size={22} />
-                  )}
+                  <X size={14} />
                 </button>
+              )}
+            </div>
 
-                <div className="task-card-content">
-                  <div className="task-card-title-row">
-                    <h3>{task.title}</h3>
-                    <span
-                      className={`task-priority priority-${(task.priority || "Normal").toLowerCase()}`}
-                    >
-                      {task.priority || "Normal"}
-                    </span>
-                  </div>
+            <div className="tasks-toolbar-actions">
+              <select
+                className="tasks-sort-select"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                aria-label="Sort tasks"
+              >
+                <option value="manual">Default order</option>
+                <option value="dueDate">Due date</option>
+                <option value="priority">Priority</option>
+              </select>
 
-                  {task.description && (
-                    <p className="task-description">
-                      {task.description}
-                    </p>
-                  )}
+              <button
+                className={`tasks-filter-toggle ${showFilters ? "active" : ""}`}
+                onClick={() => setShowFilters((current) => !current)}
+              >
+                <SlidersHorizontal size={15} />
+                Filters
+              </button>
+            </div>
+          </div>
 
-                  <div className="task-meta">
-                    <span className="task-category">
-                      {task.category || "Household"}
-                    </span>
+          {showFilters && (
+            <div className="tasks-filter-panel">
+              <div className="tasks-filter-heading">
+                <strong>Filter tasks</strong>
+                <button onClick={clearFilters}>Clear filters</button>
+              </div>
 
-                    <span>
-                      {task.assignee || "Both"}
-                    </span>
+              <div className="tasks-filter-grid">
+                <label>
+                  Assigned to
+                  <select
+                    value={filters.assignee}
+                    onChange={(event) =>
+                      updateFilter("assignee", event.target.value)
+                    }
+                  >
+                    <option value="">Everyone</option>
+                    {TASK_ASSIGNEES.map((assignee) => (
+                      <option key={assignee} value={assignee}>
+                        {assignee}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-                    <span
-                      className={`task-due-date ${dueStatus}`}
-                    >
-                      <CalendarDays size={14} />
-                      {formatDate(task.dueDate)}
-                    </span>
+                <label>
+                  Priority
+                  <select
+                    value={filters.priority}
+                    onChange={(event) =>
+                      updateFilter("priority", event.target.value)
+                    }
+                  >
+                    <option value="">All priorities</option>
+                    {TASK_PRIORITIES.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {priority}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+          )}
 
-                    {task.recurrence &&
-                      task.recurrence !== "none" && (
-                        <span className="task-recurring">
-                          <Repeat size={13} />
-                          {task.recurrence}
-                        </span>
-                      )}
+          {error && <p className="tasks-error">{error}</p>}
 
-                    {task.status === "In progress" && (
-                      <span className="task-in-progress">
-                        In progress
-                      </span>
+          {loading ? (
+            <div className="tasks-empty">
+              <p>Gathering your tasks...</p>
+            </div>
+          ) : selectedView === "board" ? (
+            <div className="tasks-sections">
+              {sectionsToDisplay.map((section) => {
+                const sectionTasks = filteredTasks.filter(
+                  (task) => task.sectionId === section.id
+                );
+
+                return (
+                  <section
+                    className="tasks-section"
+                    key={section.id}
+                  >
+                    <div className="tasks-section-heading">
+                      <div>
+                        <h3>{section.name}</h3>
+                        <span>{sectionTasks.length}</span>
+                      </div>
+
+                      <div className="tasks-section-actions">
+                        <button
+                          onClick={() =>
+                            openAddForm(selectedBoardId, section.id)
+                          }
+                          title="Add task to section"
+                          aria-label={`Add task to ${section.name}`}
+                        >
+                          <Plus size={16} />
+                        </button>
+
+                        <button
+                          onClick={() =>
+                            handleRenameSection(selectedBoard, section)
+                          }
+                          title="Rename section"
+                          aria-label={`Rename ${section.name}`}
+                        >
+                          <Pencil size={14} />
+                        </button>
+
+                        {sectionsToDisplay.length > 1 && (
+                          <button
+                            onClick={() =>
+                              openDeleteSection(selectedBoard, section)
+                            }
+                            title="Delete section"
+                            aria-label={`Delete ${section.name}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {sectionTasks.length > 0 ? (
+                      <div className="tasks-list">
+                        {sectionTasks.map(renderTask)}
+                      </div>
+                    ) : (
+                      <button
+                        className="tasks-section-empty"
+                        onClick={() =>
+                          openAddForm(selectedBoardId, section.id)
+                        }
+                      >
+                        <Plus size={15} />
+                        Add a task
+                      </button>
                     )}
-                  </div>
-                </div>
+                  </section>
+                );
+              })}
 
-                <div className="task-card-actions">
-                  <button
-                    onClick={() => openEditForm(task)}
-                    aria-label={`Edit ${task.title}`}
-                  >
-                    <Pencil size={15} />
-                  </button>
-
-                  <button
-                    onClick={() => handleDelete(task)}
-                    aria-label={`Delete ${task.title}`}
-                  >
-                    <Trash2 size={15} />
+              {sectionsToDisplay.length === 0 && (
+                <div className="tasks-empty">
+                  <Folder size={30} />
+                  <h3>No sections yet</h3>
+                  <p>Add a section to start organizing this board.</p>
+                  <button onClick={() => handleAddSection(selectedBoard)}>
+                    <Plus size={15} />
+                    Add section
                   </button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+              )}
+            </div>
+          ) : filteredTasks.length > 0 ? (
+            <div className="tasks-list tasks-smart-list">
+              {filteredTasks.map(renderTask)}
+            </div>
+          ) : (
+            <div className="tasks-empty">
+              <CheckCircle2 size={34} />
+              <h3>
+                {selectedView === "completed"
+                  ? "Nothing completed just yet"
+                  : search || selectedTag
+                    ? "No matching tasks"
+                    : "Nothing on your list"}
+              </h3>
+              <p>
+                {search || selectedTag
+                  ? "Try another search or choose a different tag."
+                  : "Add a task whenever something needs doing."}
+              </p>
+              {search || selectedTag ? (
+                <button onClick={clearFilters}>Clear search and filters</button>
+              ) : (
+                <button onClick={() => openAddForm()}>
+                  <Plus size={15} />
+                  Add a task
+                </button>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
 
       {showForm && (
         <div className="task-modal-backdrop">
           <div className="task-modal">
             <div className="task-modal-heading">
               <div>
-                <span className="section-eyebrow">
-                  {editingTaskId ? "UPDATE YOUR TO-DO" : "ADD TO YOUR TO-DO LIST"}
-                </span>
                 <h2>{editingTaskId ? "Edit task" : "New task"}</h2>
               </div>
 
@@ -639,6 +1265,50 @@ export default function Tasks({ householdId }) {
                     placeholder="Add any helpful details..."
                     rows="3"
                   />
+                </label>
+
+                <label>
+                  Board
+                  <select
+                    value={form.boardId}
+                    onChange={(event) => {
+                      const board = boards.find(
+                        (item) => item.id === event.target.value
+                      );
+
+                      setForm((current) => ({
+                        ...current,
+                        boardId: event.target.value,
+                        sectionId: board?.sections?.[0]?.id || "",
+                      }));
+                    }}
+                  >
+                    {orderedBoards.map((board) => (
+                      <option key={board.id} value={board.id}>
+                        {board.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Section
+                  <select
+                    value={form.sectionId}
+                    onChange={(event) =>
+                      updateForm("sectionId", event.target.value)
+                    }
+                  >
+                    {(
+                      boards.find(
+                        (board) => board.id === form.boardId
+                      )?.sections || []
+                    ).map((section) => (
+                      <option key={section.id} value={section.id}>
+                        {section.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label>
@@ -684,22 +1354,6 @@ export default function Tasks({ householdId }) {
                   </select>
                 </label>
 
-                <label>
-                  Category
-                  <select
-                    value={form.category}
-                    onChange={(event) =>
-                      updateForm("category", event.target.value)
-                    }
-                  >
-                    {TASK_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
                 {editingTaskId && (
                   <label>
                     Status
@@ -715,6 +1369,20 @@ export default function Tasks({ householdId }) {
                     </select>
                   </label>
                 )}
+
+                <label className="full-width">
+                  Tags
+                  <input
+                    value={form.tags}
+                    onChange={(event) =>
+                      updateForm("tags", event.target.value)
+                    }
+                    placeholder="Cleaning, Weekend, Shopping"
+                  />
+                  <span className="task-form-hint">
+                    Separate tags with commas. Tags can be searched across all boards.
+                  </span>
+                </label>
 
                 <label className="full-width">
                   Repeat
@@ -762,6 +1430,209 @@ export default function Tasks({ householdId }) {
                     : editingTaskId
                       ? "Save changes"
                       : "Add task"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showSectionForm && (
+        <div className="task-modal-backdrop">
+          <div className="task-modal task-board-modal">
+            <div className="task-modal-heading">
+              <h2>New section</h2>
+              <button
+                className="task-modal-close"
+                onClick={closeSectionForm}
+                aria-label="Close form"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSectionSubmit}>
+              <div className="task-form-grid">
+                <label className="full-width">
+                  Section name
+                  <input
+                    autoFocus
+                    value={sectionName}
+                    onChange={(event) =>
+                      setSectionName(event.target.value)
+                    }
+                    placeholder="For example, To do or In progress"
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="task-form-actions">
+                <button
+                  type="button"
+                  className="task-cancel-button"
+                  onClick={closeSectionForm}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="add-task-button"
+                  disabled={sectionSaving || !sectionName.trim()}
+                >
+                  {sectionSaving ? "Saving..." : "Add section"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showBoardForm && (
+        <div className="task-modal-backdrop">
+          <div className="task-modal task-board-modal">
+            <div className="task-modal-heading">
+              <h2>{editingBoardId ? "Rename board" : "New board"}</h2>
+              <button
+                className="task-modal-close"
+                onClick={() => setShowBoardForm(false)}
+                aria-label="Close form"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleBoardSubmit}>
+              <div className="task-form-grid">
+                <label className="full-width">
+                  Board name
+                  <input
+                    autoFocus
+                    value={boardName}
+                    onChange={(event) =>
+                      setBoardName(event.target.value)
+                    }
+                    placeholder="For example, Home or Errands"
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="task-form-actions">
+                <button
+                  type="button"
+                  className="task-cancel-button"
+                  onClick={() => setShowBoardForm(false)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="add-task-button"
+                  disabled={boardSaving}
+                >
+                  {boardSaving
+                    ? "Saving..."
+                    : editingBoardId
+                      ? "Save changes"
+                      : "Create board"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="task-modal-backdrop">
+          <div className="task-modal task-board-modal task-delete-modal">
+            <div className="task-modal-heading">
+              <div>
+                <h2>
+                  Delete {deleteTarget.type}
+                </h2>
+              </div>
+
+              <button
+                className="task-modal-close"
+                onClick={closeDeleteModal}
+                aria-label="Close confirmation"
+                disabled={deleteSaving}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDelete}>
+              <div className="task-delete-message">
+                <p>
+                  You're about to delete{" "}
+                  <strong>
+                    {deleteTarget.type === "board"
+                      ? deleteTarget.board.name
+                      : deleteTarget.section.name}
+                  </strong>
+                  .
+                </p>
+
+                <p>
+                  {deleteTaskCount === 0
+                    ? "This won't affect any tasks."
+                    : `${deleteTaskCount} ${deleteTaskCount === 1 ? "task is" : "tasks are"} currently in this ${deleteTarget.type}. Choose where ${deleteTaskCount === 1 ? "it" : "they"} should go before deleting.`}
+                </p>
+              </div>
+
+              {deleteTaskCount > 0 && (
+                <div className="task-form-grid">
+                  <label className="full-width">
+                    Move tasks to
+                    <select
+                      value={deleteDestinationId}
+                      onChange={(event) =>
+                        setDeleteDestinationId(event.target.value)
+                      }
+                      required
+                    >
+                      {deleteTarget.destinations.map((destination) => (
+                        <option
+                          key={destination.id}
+                          value={destination.id}
+                        >
+                          {destination.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {deleteError && (
+                <p className="tasks-error">{deleteError}</p>
+              )}
+
+              <div className="task-form-actions">
+                <button
+                  type="button"
+                  className="task-cancel-button"
+                  onClick={closeDeleteModal}
+                  disabled={deleteSaving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="task-delete-confirm-button"
+                  disabled={
+                    deleteSaving ||
+                    (deleteTaskCount > 0 && !deleteDestinationId)
+                  }
+                >
+                  {deleteSaving
+                    ? "Deleting..."
+                    : `Delete ${deleteTarget.type}`}
                 </button>
               </div>
             </form>
