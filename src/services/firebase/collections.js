@@ -48,6 +48,17 @@ export const COLLECTION_FORMATS = {
 export const COLLECTION_RATING_MAX = 5;
 export const COLLECTION_RATING_STEP = 0.5;
 
+export const COLLECTION_STATUSES = {
+  OWNED: "owned",
+  WISHLIST: "wishlist",
+};
+
+export const COLLECTION_WISHLIST_FOR = [
+  "Maddie",
+  "Nick",
+  "Both",
+];
+
 // Validate a rating on the five-star scale
 function validateRating(value, label) {
   if (value === null || value === undefined || value === "") {
@@ -68,6 +79,15 @@ function validateRating(value, label) {
   }
 
   return rating;
+}
+
+// Validate wishlist recipient
+function validateWantedFor(value) {
+  if (COLLECTION_WISHLIST_FOR.includes(value)) {
+    return value;
+  }
+
+  return "Both";
 }
 
 // Get the Firestore collection reference
@@ -99,6 +119,8 @@ export function subscribeToCollectionItems(
     const items = snapshot.docs.map((document) => ({
       id: document.id,
       ...document.data(),
+      // Existing items without a status are treated as owned
+      status: document.data().status || COLLECTION_STATUSES.OWNED,
     }));
 
     callback(items);
@@ -117,6 +139,11 @@ export async function addCollectionItem(householdId, itemData) {
     genre: itemData.genre || "",
     platform: itemData.platform || "",
     owner: itemData.owner || "Both",
+    status:
+      itemData.status === COLLECTION_STATUSES.WISHLIST
+        ? COLLECTION_STATUSES.WISHLIST
+        : COLLECTION_STATUSES.OWNED,
+    wantedFor: validateWantedFor(itemData.wantedFor),
     releaseYear: itemData.releaseYear || "",
     externalRating: validateRating(
       itemData.externalRating,
@@ -159,21 +186,39 @@ export async function updateCollectionItem(
 
   const updatedItem = {
     ...itemData,
-    externalRating: validateRating(
-      itemData.externalRating,
-      "Internet rating"
-    ),
-    maddieRating: validateRating(
-      itemData.maddieRating,
-      "Maddie's rating"
-    ),
-    nickRating: validateRating(
-      itemData.nickRating,
-      "Nick's rating"
-    ),
-    ratingScale: 5,
     updatedAt: serverTimestamp(),
   };
+
+  // Only validate ratings when they are included in the update.
+  // This prevents unrelated updates from clearing existing ratings.
+  if (Object.prototype.hasOwnProperty.call(itemData, "externalRating")) {
+    updatedItem.externalRating = validateRating(
+      itemData.externalRating,
+      "Internet rating"
+    );
+  }
+
+  if (Object.prototype.hasOwnProperty.call(itemData, "maddieRating")) {
+    updatedItem.maddieRating = validateRating(
+      itemData.maddieRating,
+      "Maddie's rating"
+    );
+  }
+
+  if (Object.prototype.hasOwnProperty.call(itemData, "nickRating")) {
+    updatedItem.nickRating = validateRating(
+      itemData.nickRating,
+      "Nick's rating"
+    );
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(itemData, "externalRating") ||
+    Object.prototype.hasOwnProperty.call(itemData, "maddieRating") ||
+    Object.prototype.hasOwnProperty.call(itemData, "nickRating")
+  ) {
+    updatedItem.ratingScale = 5;
+  }
 
   if (typeof updatedItem.title === "string") {
     updatedItem.title = updatedItem.title.trim();
@@ -185,6 +230,19 @@ export async function updateCollectionItem(
 
   if (typeof updatedItem.notes === "string") {
     updatedItem.notes = updatedItem.notes.trim();
+  }
+
+  if (updatedItem.status) {
+    updatedItem.status =
+      updatedItem.status === COLLECTION_STATUSES.WISHLIST
+        ? COLLECTION_STATUSES.WISHLIST
+        : COLLECTION_STATUSES.OWNED;
+  }
+
+  if (updatedItem.wantedFor) {
+    updatedItem.wantedFor = validateWantedFor(
+      updatedItem.wantedFor
+    );
   }
 
   await updateDoc(itemRef, updatedItem);

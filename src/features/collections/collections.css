@@ -1,3 +1,4 @@
+
 .collections-page {
   display: flex;
   flex-direction: column;
@@ -83,6 +84,51 @@
   border-color: #cbd7c4;
   color: var(--color-forest, #52634f);
   font-weight: 600;
+}
+
+/* Book collection views */
+
+.collection-book-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -12px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--color-border, #e5e3dc);
+  border-radius: 10px;
+  background: var(--color-surface-soft, #eae7dc);
+}
+
+.collection-book-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.collection-book-tabs button:hover {
+  color: var(--color-forest);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.collection-book-tabs button.active {
+  border-color: var(--color-border);
+  background: var(--color-surface, #fffcf5);
+  color: var(--color-forest);
+  font-weight: 600;
+  box-shadow: var(--shadow-soft);
 }
 
 .collection-toolbar {
@@ -413,6 +459,44 @@
   font-size: 12px;
 }
 
+.collection-wishlist-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 5px 9px;
+  border: 1px solid #e7d5c9;
+  border-radius: 20px;
+  background: #f8eee7;
+  color: #86634f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.collection-move-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border: 1px solid #cbd7c4;
+  border-radius: 8px;
+  background: var(--color-sage-light, #dce4d5);
+  color: var(--color-forest, #52634f);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.collection-move-button:hover {
+  border-color: var(--color-sage);
+  background: #d2ddca;
+}
+
 .collection-ratings {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -689,4 +773,64 @@
   .collection-modal {
     padding: 20px;
   }
+
+  .collection-book-tabs {
+    width: 100%;
+  }
+
+  .collection-book-tabs button {
+    flex: 1;
+    padding-inline: 10px;
+  }
+}
+
+/* Individual reading statuses */
+
+/* Individual reading statuses */
+
+.collection-reading-statuses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.collection-reading-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.collection-reading-status span {
+  color: var(--color-muted);
+}
+
+.collection-reading-status select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.collection-reading-status select:hover {
+  border-color: var(--color-sage);
+}
+
+.collection-reading-status select:focus {
+  border-color: var(--color-sage-dark);
+  box-shadow: 0 0 0 3px rgba(167, 182, 156, 0.18);
 }
