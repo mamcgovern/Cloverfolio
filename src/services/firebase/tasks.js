@@ -116,6 +116,21 @@ function normalizeTags(tags) {
   ];
 }
 
+// Subtasks only store their own name and completion status.
+// Due dates, priorities, and assignees belong to the parent task.
+function normalizeSubtasks(subtasks) {
+  if (!Array.isArray(subtasks)) return [];
+
+  return subtasks
+    .filter((subtask) => subtask && typeof subtask === "object")
+    .map((subtask) => ({
+      id: subtask.id || createId(),
+      title: String(subtask.title || "").trim(),
+      completed: Boolean(subtask.completed),
+    }))
+    .filter((subtask) => subtask.title);
+}
+
 function validateTask(taskData) {
   if (!taskData.title?.trim()) {
     throw new Error("Please enter a task name.");
@@ -127,6 +142,14 @@ function validateTask(taskData) {
     !taskData.dueDate
   ) {
     throw new Error("Recurring tasks need a due date.");
+  }
+
+  if (taskData.subtasks !== undefined) {
+    const subtasks = normalizeSubtasks(taskData.subtasks);
+
+    if (subtasks.length !== taskData.subtasks.length) {
+      throw new Error("Every subtask needs a name.");
+    }
   }
 }
 
@@ -192,6 +215,7 @@ export async function initializeTaskBoards(householdId) {
         boardId: firstBoard.id,
         sectionId: firstSection?.id || "",
         tags: normalizeTags(task.tags),
+        subtasks: normalizeSubtasks(task.subtasks),
         category: deleteField(),
         updatedAt: serverTimestamp(),
       });
@@ -547,6 +571,7 @@ export function subscribeToTasks(householdId, callback) {
         id: taskDoc.id,
         ...taskDoc.data(),
         tags: normalizeTags(taskDoc.data().tags),
+        subtasks: normalizeSubtasks(taskDoc.data().subtasks),
       }));
 
       tasks.sort((a, b) => {
@@ -576,6 +601,7 @@ export async function addTask(householdId, taskData) {
     ...taskData,
     title: taskData.title.trim(),
     tags: normalizeTags(taskData.tags),
+    subtasks: normalizeSubtasks(taskData.subtasks),
     recurringSeriesId,
     status: taskData.status || "To do",
     createdAt: serverTimestamp(),
@@ -726,6 +752,9 @@ export async function updateTask(householdId, taskId, taskData) {
       ...(taskData.tags !== undefined
         ? { tags: normalizeTags(taskData.tags) }
         : {}),
+      ...(taskData.subtasks !== undefined
+        ? { subtasks: normalizeSubtasks(taskData.subtasks) }
+        : {}),
       ...(isBeingCompleted
         ? { completedAt: serverTimestamp() }
         : {}),
@@ -748,9 +777,18 @@ export async function updateTask(householdId, taskId, taskData) {
         ...taskDetails
       } = updatedTask;
 
+      // The next occurrence starts with all subtasks incomplete.
+      const resetSubtasks = normalizeSubtasks(
+        taskDetails.subtasks
+      ).map((subtask) => ({
+        ...subtask,
+        completed: false,
+      }));
+
       transaction.set(nextTaskRef, {
         ...taskDetails,
         tags: normalizeTags(taskDetails.tags),
+        subtasks: resetSubtasks,
         dueDate: nextDueDate,
         status: "To do",
         recurringSeriesId:

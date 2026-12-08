@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Circle,
   Clock3,
+  ChevronDown,
+  ChevronRight,
   Folder,
   Hash,
   Inbox,
@@ -52,6 +54,7 @@ const emptyForm = {
   boardId: "",
   sectionId: "",
   tags: "",
+  subtasks: [],
 };
 
 const emptyFilters = {
@@ -103,6 +106,26 @@ function getTaskTags(task) {
   return [];
 }
 
+function getSubtasks(task) {
+  if (!Array.isArray(task.subtasks)) return [];
+  return task.subtasks;
+}
+
+function getSubtaskProgress(task) {
+  const subtasks = getSubtasks(task);
+  const completed = subtasks.filter(
+    (subtask) => subtask.completed
+  ).length;
+
+  return {
+    total: subtasks.length,
+    completed,
+    percentage: subtasks.length
+      ? (completed / subtasks.length) * 100
+      : 0,
+  };
+}
+
 export default function Tasks({ householdId }) {
   const [tasks, setTasks] = useState([]);
   const [boards, setBoards] = useState([]);
@@ -113,6 +136,7 @@ export default function Tasks({ householdId }) {
   const [selectedView, setSelectedView] = useState("board");
   const [selectedBoardId, setSelectedBoardId] = useState("inbox");
   const [selectedTag, setSelectedTag] = useState("");
+  const [expandedTaskIds, setExpandedTaskIds] = useState([]);
 
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -234,6 +258,7 @@ export default function Tasks({ householdId }) {
 
     let result = tasks.filter((task) => {
       const taskTags = getTaskTags(task);
+      const subtasks = getSubtasks(task);
 
       const matchesSearch =
         !term ||
@@ -241,6 +266,7 @@ export default function Tasks({ householdId }) {
           task.title,
           task.description,
           ...taskTags,
+          ...subtasks.map((subtask) => subtask.title),
         ]
           .filter(Boolean)
           .some((value) =>
@@ -374,6 +400,11 @@ export default function Tasks({ householdId }) {
       boardId: task.boardId || boards[0]?.id || "inbox",
       sectionId: task.sectionId || "tasks",
       tags: getTaskTags(task).join(", "),
+      subtasks: getSubtasks(task).map((subtask) => ({
+        id: subtask.id || crypto.randomUUID(),
+        title: subtask.title || "",
+        completed: Boolean(subtask.completed),
+      })),
     });
 
     setEditingTaskId(task.id);
@@ -386,6 +417,40 @@ export default function Tasks({ householdId }) {
     setForm(emptyForm);
     setEditingTaskId(null);
     setError("");
+  }
+
+  function addSubtaskToForm() {
+    setForm((current) => ({
+      ...current,
+      subtasks: [
+        ...current.subtasks,
+        {
+          id: crypto.randomUUID(),
+          title: "",
+          completed: false,
+        },
+      ],
+    }));
+  }
+
+  function updateSubtaskInForm(subtaskId, field, value) {
+    setForm((current) => ({
+      ...current,
+      subtasks: current.subtasks.map((subtask) =>
+        subtask.id === subtaskId
+          ? { ...subtask, [field]: value }
+          : subtask
+      ),
+    }));
+  }
+
+  function removeSubtaskFromForm(subtaskId) {
+    setForm((current) => ({
+      ...current,
+      subtasks: current.subtasks.filter(
+        (subtask) => subtask.id !== subtaskId
+      ),
+    }));
   }
 
   async function handleSubmit(event) {
@@ -411,6 +476,12 @@ export default function Tasks({ householdId }) {
         description: form.description.trim(),
         dueDate: form.dueDate || "",
         tags: parseTags(form.tags),
+        subtasks: form.subtasks
+          .map((subtask) => ({
+            ...subtask,
+            title: subtask.title.trim(),
+          }))
+          .filter((subtask) => subtask.title),
       };
 
       delete taskData.tagsString;
@@ -445,6 +516,31 @@ export default function Tasks({ householdId }) {
       console.error("Could not update task:", err);
       setError("We couldn't update that task. Please try again.");
     }
+  }
+
+  async function handleToggleSubtask(task, subtaskId) {
+    const updatedSubtasks = getSubtasks(task).map((subtask) =>
+      subtask.id === subtaskId
+        ? { ...subtask, completed: !subtask.completed }
+        : subtask
+    );
+
+    try {
+      await updateTask(householdId, task.id, {
+        subtasks: updatedSubtasks,
+      });
+    } catch (err) {
+      console.error("Could not update subtask:", err);
+      setError("We couldn't update that subtask. Please try again.");
+    }
+  }
+
+  function toggleSubtasks(taskId) {
+    setExpandedTaskIds((current) =>
+      current.includes(taskId)
+        ? current.filter((id) => id !== taskId)
+        : [...current, taskId]
+    );
   }
 
   async function handleDelete(task) {
@@ -696,6 +792,10 @@ export default function Tasks({ householdId }) {
       task.status
     );
 
+    const subtasks = getSubtasks(task);
+    const progress = getSubtaskProgress(task);
+    const isExpanded = expandedTaskIds.includes(task.id);
+
     return (
       <article
         className={`task-card ${task.status === "Completed" ? "completed" : ""}`}
@@ -756,6 +856,52 @@ export default function Tasks({ householdId }) {
               </span>
             )}
           </div>
+
+          {subtasks.length > 0 && (
+            <div className="task-subtasks">
+              <button
+                type="button"
+                className="task-subtasks-toggle"
+                onClick={() => toggleSubtasks(task.id)}
+                aria-expanded={isExpanded}
+              >
+                {isExpanded ? (
+                  <ChevronDown size={15} />
+                ) : (
+                  <ChevronRight size={15} />
+                )}
+                <span>
+                  {progress.completed} of {progress.total} subtasks
+                </span>
+                <span className="task-subtask-progress-track">
+                  <span
+                    className="task-subtask-progress-fill"
+                    style={{ width: `${progress.percentage}%` }}
+                  />
+                </span>
+              </button>
+
+              {isExpanded && (
+                <div className="task-subtask-list">
+                  {subtasks.map((subtask) => (
+                    <label
+                      className={`task-subtask-item ${subtask.completed ? "completed" : ""}`}
+                      key={subtask.id}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(subtask.completed)}
+                        onChange={() =>
+                          handleToggleSubtask(task, subtask.id)
+                        }
+                      />
+                      <span>{subtask.title}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {getTaskTags(task).length > 0 && (
             <div className="task-tags">
@@ -1383,6 +1529,72 @@ export default function Tasks({ householdId }) {
                     Separate tags with commas. Tags can be searched across all boards.
                   </span>
                 </label>
+
+                <div className="task-subtask-editor full-width">
+                  <div className="task-subtask-editor-heading">
+                    <div>
+                      <strong>Subtasks</strong>
+                      <span>Break this task into smaller steps.</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={addSubtaskToForm}
+                    >
+                      <Plus size={15} />
+                      Add subtask
+                    </button>
+                  </div>
+
+                  {form.subtasks.length > 0 && (
+                    <div className="task-subtask-editor-list">
+                      {form.subtasks.map((subtask, index) => (
+                        <div
+                          className="task-subtask-editor-row"
+                          key={subtask.id}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(subtask.completed)}
+                            onChange={(event) =>
+                              updateSubtaskInForm(
+                                subtask.id,
+                                "completed",
+                                event.target.checked
+                              )
+                            }
+                            aria-label={`Mark subtask ${index + 1} complete`}
+                          />
+
+                          <input
+                            type="text"
+                            value={subtask.title}
+                            onChange={(event) =>
+                              updateSubtaskInForm(
+                                subtask.id,
+                                "title",
+                                event.target.value
+                              )
+                            }
+                            placeholder="Subtask name"
+                            aria-label={`Subtask ${index + 1} name`}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              removeSubtaskFromForm(subtask.id)
+                            }
+                            aria-label={`Remove subtask ${index + 1}`}
+                            title="Remove subtask"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <label className="full-width">
                   Repeat

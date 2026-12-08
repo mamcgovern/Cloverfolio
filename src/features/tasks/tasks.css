@@ -1322,3 +1322,305 @@
   outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
+
+/* ========================================
+   SUBTASKS
+======================================== */
+
+.task-subtask-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 11px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.task-subtask-progress:hover {
+  color: var(--color-forest);
+}
+
+.task-subtask-progress > svg {
+  flex-shrink: 0;
+}
+
+.task-subtask-progress-bar {
+  width: 76px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-surface-soft);
+}
+
+.task-subtask-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-sage-dark);
+  transition: width 0.2s ease;
+}
+
+.task-subtask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 11px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--color-sage-light);
+  background: rgba(234, 231, 220, 0.35);
+}
+
+.task-subtask-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.task-subtask-item button {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  padding: 0;
+  border: 1px solid var(--color-border-dark);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: white;
+  cursor: pointer;
+}
+
+.task-subtask-item button:hover {
+  border-color: var(--color-sage-dark);
+}
+
+.task-subtask-item.completed button {
+  border-color: var(--color-sage-dark);
+  background: var(--color-sage-dark);
+}
+
+.task-subtask-item.completed span {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+/* ========================================
+   SUBTASKS
+======================================== */
+
+/* Progress toggle on task cards */
+
+.task-subtasks {
+  margin-top: 10px;
+}
+
+.task-subtasks-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-paper-aged);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.task-subtasks-toggle:hover {
+  border-color: var(--color-sage);
+  background: var(--color-sage-light);
+  color: var(--color-forest);
+}
+
+.task-subtasks-toggle > svg {
+  flex-shrink: 0;
+}
+
+.task-subtask-progress-track {
+  display: block;
+  width: 65px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-border);
+}
+
+.task-subtask-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-sage-dark);
+  transition: width 0.2s ease;
+}
+
+/* Expanded checklist */
+
+.task-subtask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-left: 2px solid var(--color-sage-light);
+  background: rgba(234, 231, 220, 0.35);
+}
+
+.task-subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.task-subtask-item input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--color-sage-dark);
+  cursor: pointer;
+}
+
+.task-subtask-item.completed span {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+/* Subtask editor in task modal */
+
+.task-subtask-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.task-subtask-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.task-subtask-editor-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-subtask-editor-heading strong {
+  color: #55594f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.task-subtask-editor-heading span {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.task-subtask-editor-heading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--color-sage);
+  border-radius: 7px;
+  background: var(--color-sage-light);
+  color: var(--color-forest);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.task-subtask-editor-heading button:hover {
+  border-color: var(--color-sage-dark);
+  background: #d1ddc8;
+}
+
+.task-subtask-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-subtask-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.task-subtask-editor-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--color-sage-dark);
+  cursor: pointer;
+}
+
+.task-subtask-editor-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-subtask-editor-row > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 35px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.task-subtask-editor-row > button:hover {
+  background: #f7e9e6;
+  color: #a35f57;
+}
+
+@media (max-width: 600px) {
+  .task-subtasks-toggle {
+    gap: 6px;
+  }
+
+  .task-subtask-progress-track {
+    width: 48px;
+  }
+
+  .task-subtask-editor-heading {
+    align-items: flex-start;
+  }
+
+  .task-subtask-editor-heading button {
+    padding: 7px 8px;
+  }
+}
