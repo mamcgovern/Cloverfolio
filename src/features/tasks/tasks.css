@@ -467,6 +467,147 @@
 }
 
 /* ========================================
+   MULTI-SELECT AND BULK TAGGING
+======================================== */
+
+.tasks-select-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: #62665c;
+  font-family: var(--font-body);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.tasks-select-toggle:hover,
+.tasks-select-toggle.active {
+  border-color: var(--color-sage);
+  background: var(--color-sage-light);
+  color: var(--color-forest);
+}
+
+.tasks-bulk-tag-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 15px;
+  border: 1px solid #d5ddce;
+  border-radius: 9px;
+  background: #f0f3eb;
+}
+
+.tasks-bulk-tag-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tasks-bulk-tag-summary strong {
+  color: var(--color-forest);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tasks-bulk-tag-summary span {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.tasks-bulk-tag-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tasks-bulk-tag-controls input {
+  box-sizing: border-box;
+  width: 210px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.tasks-bulk-tag-controls input:focus {
+  border-color: var(--color-sage-dark);
+  box-shadow: 0 0 0 2px rgba(167, 182, 156, 0.15);
+}
+
+.tasks-bulk-tag-controls input::placeholder {
+  color: #a1a197;
+}
+
+.tasks-bulk-tag-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-forest);
+  border-radius: 7px;
+  background: var(--color-forest);
+  color: white;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.tasks-bulk-tag-controls button:hover:not(:disabled) {
+  background: var(--color-sage-dark);
+  border-color: var(--color-sage-dark);
+}
+
+.tasks-bulk-tag-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.task-select-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 3px;
+  cursor: pointer;
+}
+
+.task-select-checkbox input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-sage-dark);
+  cursor: pointer;
+}
+
+.task-card:has(.task-select-checkbox input:checked) {
+  border-color: var(--color-sage-dark);
+  background: #f5f7f1;
+}
+
+.task-card:has(.task-select-checkbox) {
+  cursor: default;
+}
+
+/* ========================================
    FILTERS
 ======================================== */
 
@@ -1186,11 +1327,31 @@
 
   .tasks-toolbar-actions {
     justify-content: flex-end;
+    flex-wrap: wrap;
   }
 
   .tasks-sort-select,
   .tasks-filter-toggle {
     flex: 1;
+  }
+
+  .tasks-select-toggle {
+    flex: 1 1 100%;
+  }
+
+  .tasks-bulk-tag-panel {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tasks-bulk-tag-controls {
+    width: 100%;
+  }
+
+  .tasks-bulk-tag-controls input {
+    flex: 1;
+    width: 100%;
   }
 
   .tasks-filter-grid,
@@ -1250,9 +1411,20 @@
   .tasks-sidebar-group:last-child {
     grid-column: auto;
   }
+
+  .tasks-bulk-tag-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tasks-bulk-tag-controls button {
+    width: 100%;
+  }
 }
 
-/* Add section modal */
+/* ========================================
+   ADD SECTION MODAL
+======================================== */
 
 .task-board-modal {
   max-width: 440px;
@@ -1270,8 +1442,9 @@
   margin-top: 8px;
 }
 
-
-/* Delete board and section modal */
+/* ========================================
+   DELETE BOARD AND SECTION MODAL
+======================================== */
 
 .task-delete-modal {
   max-width: 440px;
@@ -1321,99 +1494,6 @@
 .task-delete-confirm-button:focus-visible {
   outline: 2px solid var(--color-forest);
   outline-offset: 2px;
-}
-
-/* ========================================
-   SUBTASKS
-======================================== */
-
-.task-subtask-progress {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 11px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-family: var(--font-body);
-  font-size: 10px;
-  cursor: pointer;
-}
-
-.task-subtask-progress:hover {
-  color: var(--color-forest);
-}
-
-.task-subtask-progress > svg {
-  flex-shrink: 0;
-}
-
-.task-subtask-progress-bar {
-  width: 76px;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--color-surface-soft);
-}
-
-.task-subtask-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-sage-dark);
-  transition: width 0.2s ease;
-}
-
-.task-subtask-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 11px;
-  padding: 10px 12px;
-  border-left: 2px solid var(--color-sage-light);
-  background: rgba(234, 231, 220, 0.35);
-}
-
-.task-subtask-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: var(--color-text);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.task-subtask-item button {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  margin-top: 1px;
-  padding: 0;
-  border: 1px solid var(--color-border-dark);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: white;
-  cursor: pointer;
-}
-
-.task-subtask-item button:hover {
-  border-color: var(--color-sage-dark);
-}
-
-.task-subtask-item.completed button {
-  border-color: var(--color-sage-dark);
-  background: var(--color-sage-dark);
-}
-
-.task-subtask-item.completed span {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
 }
 
 /* ========================================

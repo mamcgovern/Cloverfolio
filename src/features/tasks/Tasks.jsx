@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -18,6 +17,7 @@ import {
   SlidersHorizontal,
   Tag,
   Trash2,
+  UserRound,
   X,
 } from "lucide-react";
 
@@ -137,6 +137,9 @@ export default function Tasks({ householdId }) {
   const [selectedBoardId, setSelectedBoardId] = useState("inbox");
   const [selectedTag, setSelectedTag] = useState("");
   const [expandedTaskIds, setExpandedTaskIds] = useState([]);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedTaskIds, setSelectedTaskIds] = useState([]);
+  const [bulkTag, setBulkTag] = useState("");
 
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -194,7 +197,9 @@ export default function Tasks({ householdId }) {
                 current === "today" ||
                 current === "upcoming" ||
                 current === "completed" ||
-                current === "tags"
+                current === "tags" ||
+                current === "myTasks" ||
+                current === "nicksTasks"
               ) {
                 return current;
               }
@@ -229,6 +234,14 @@ export default function Tasks({ householdId }) {
 
   const completedTasks = tasks.filter(
     (task) => task.status === "Completed"
+  );
+
+  const myTasks = activeTasks.filter(
+    (task) => task.assignee === "Maddie"
+  );
+
+  const nicksTasks = activeTasks.filter(
+    (task) => task.assignee === "Nick"
   );
 
   const allTags = useMemo(() => {
@@ -293,6 +306,12 @@ export default function Tasks({ householdId }) {
           task.dueDate > new Date().toLocaleDateString("en-CA")) ||
         (selectedView === "completed" &&
           task.status === "Completed") ||
+        (selectedView === "myTasks" &&
+          task.status !== "Completed" &&
+          task.assignee === "Maddie") ||
+        (selectedView === "nicksTasks" &&
+          task.status !== "Completed" &&
+          task.assignee === "Nick") ||
         (selectedView === "tags" && matchesTag) ||
         (selectedView === "board" &&
           task.boardId === selectedBoardId);
@@ -358,6 +377,89 @@ export default function Tasks({ householdId }) {
     }));
   }
 
+  function toggleTaskSelection(taskId) {
+    setSelectedTaskIds((current) =>
+      current.includes(taskId)
+        ? current.filter((id) => id !== taskId)
+        : [...current, taskId]
+    );
+  }
+
+  function closeSelectionMode() {
+    setSelectionMode(false);
+    setSelectedTaskIds([]);
+    setBulkTag("");
+  }
+
+  async function handleBulkAddTag(event) {
+    event.preventDefault();
+
+    const tag = bulkTag.trim().replace(/^#/, "");
+    if (!tag || selectedTaskIds.length === 0) return;
+
+    const selectedTasks = tasks.filter((task) =>
+      selectedTaskIds.includes(task.id)
+    );
+
+    try {
+      await Promise.all(
+        selectedTasks.map((task) => {
+          const existingTags = getTaskTags(task);
+          const updatedTags = existingTags.some(
+            (existingTag) =>
+              existingTag.toLowerCase() === tag.toLowerCase()
+          )
+            ? existingTags
+            : [...existingTags, tag];
+
+          return updateTask(householdId, task.id, {
+            tags: updatedTags,
+          });
+        })
+      );
+
+      closeSelectionMode();
+      setError("");
+    } catch (err) {
+      console.error("Could not bulk add task tag:", err);
+      setError(
+        "We couldn't add that tag to every selected task. Please try again."
+      );
+    }
+  }
+
+  async function handleBulkRemoveTag() {
+    const tag = bulkTag.trim().replace(/^#/, "");
+    if (!tag || selectedTaskIds.length === 0) return;
+
+    const selectedTasks = tasks.filter((task) =>
+      selectedTaskIds.includes(task.id)
+    );
+
+    try {
+      await Promise.all(
+        selectedTasks.map((task) => {
+          const updatedTags = getTaskTags(task).filter(
+            (existingTag) =>
+              existingTag.toLowerCase() !== tag.toLowerCase()
+          );
+
+          return updateTask(householdId, task.id, {
+            tags: updatedTags,
+          });
+        })
+      );
+
+      closeSelectionMode();
+      setError("");
+    } catch (err) {
+      console.error("Could not bulk remove task tag:", err);
+      setError(
+        "We couldn't remove that tag from every selected task. Please try again."
+      );
+    }
+  }
+
   function clearFilters() {
     setSearch("");
     setFilters(emptyFilters);
@@ -368,14 +470,24 @@ export default function Tasks({ householdId }) {
     const board = boards.find((item) => item.id === boardId);
     const firstSection = board?.sections?.[0];
 
+    const personalAssignee =
+      selectedView === "myTasks"
+        ? "Maddie"
+        : selectedView === "nicksTasks"
+          ? "Nick"
+          : "Both";
+
     setForm({
       ...emptyForm,
+      assignee: personalAssignee,
       boardId:
         boardId === "all" ||
         boardId === "today" ||
         boardId === "upcoming" ||
         boardId === "completed" ||
-        boardId === "tags"
+        boardId === "tags" ||
+        boardId === "myTasks" ||
+        boardId === "nicksTasks"
           ? boards.find((item) => item.id === "inbox")?.id ||
             boards[0]?.id ||
             "inbox"
@@ -774,6 +886,8 @@ export default function Tasks({ householdId }) {
     upcoming: "Upcoming",
     completed: "Completed",
     tags: "Tasks by tag",
+    myTasks: "My tasks",
+    nicksTasks: "Nick's tasks",
   };
 
   const displayedTitle =
@@ -816,6 +930,19 @@ export default function Tasks({ householdId }) {
             <Circle size={21} />
           )}
         </button>
+
+        {selectionMode && (
+          <label
+            className="task-select-checkbox"
+            aria-label={`Select ${task.title}`}
+          >
+            <input
+              type="checkbox"
+              checked={selectedTaskIds.includes(task.id)}
+              onChange={() => toggleTaskSelection(task.id)}
+            />
+          </label>
+        )}
 
         <div className="task-card-content">
           <div className="task-card-title-row">
@@ -923,21 +1050,23 @@ export default function Tasks({ householdId }) {
           )}
         </div>
 
-        <div className="task-card-actions">
-          <button
-            onClick={() => openEditForm(task)}
-            aria-label={`Edit ${task.title}`}
-          >
-            <Pencil size={15} />
-          </button>
+        {!selectionMode && (
+          <div className="task-card-actions">
+            <button
+              onClick={() => openEditForm(task)}
+              aria-label={`Edit ${task.title}`}
+            >
+              <Pencil size={15} />
+            </button>
 
-          <button
-            onClick={() => handleDelete(task)}
-            aria-label={`Delete ${task.title}`}
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
+            <button
+              onClick={() => handleDelete(task)}
+              aria-label={`Delete ${task.title}`}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        )}
       </article>
     );
   }
@@ -1000,6 +1129,12 @@ export default function Tasks({ householdId }) {
         </div>
       </div>
 
+      <datalist id="task-tag-options">
+        {allTags.map((tag) => (
+          <option key={tag} value={tag} />
+        ))}
+      </datalist>
+
       <div className="tasks-workspace">
         <aside className="tasks-sidebar">
           <div className="tasks-sidebar-group">
@@ -1044,6 +1179,34 @@ export default function Tasks({ householdId }) {
               <CheckCircle2 size={17} />
               <span>Completed</span>
               <small>{completedTasks.length}</small>
+            </button>
+          </div>
+
+          <div className="tasks-sidebar-group">
+            <span className="tasks-sidebar-label">PEOPLE</span>
+
+            <button
+              className={`tasks-sidebar-item ${selectedView === "myTasks" ? "active" : ""}`}
+              onClick={() => {
+                setSelectedView("myTasks");
+                setSelectedTag("");
+              }}
+            >
+              <UserRound size={17} />
+              <span>My Tasks</span>
+              <small>{myTasks.length}</small>
+            </button>
+
+            <button
+              className={`tasks-sidebar-item ${selectedView === "nicksTasks" ? "active" : ""}`}
+              onClick={() => {
+                setSelectedView("nicksTasks");
+                setSelectedTag("");
+              }}
+            >
+              <UserRound size={17} />
+              <span>Nick's Tasks</span>
+              <small>{nicksTasks.length}</small>
             </button>
           </div>
 
@@ -1182,6 +1345,18 @@ export default function Tasks({ householdId }) {
             </div>
 
             <div className="tasks-toolbar-actions">
+              <button
+                type="button"
+                className={`tasks-select-toggle ${selectionMode ? "active" : ""}`}
+                onClick={() =>
+                  selectionMode
+                    ? closeSelectionMode()
+                    : setSelectionMode(true)
+                }
+              >
+                {selectionMode ? "Cancel selection" : "Select tasks"}
+              </button>
+
               <select
                 className="tasks-sort-select"
                 value={sortBy}
@@ -1202,6 +1377,52 @@ export default function Tasks({ householdId }) {
               </button>
             </div>
           </div>
+
+          {selectionMode && (
+            <form
+              className="tasks-bulk-tag-panel"
+              onSubmit={handleBulkAddTag}
+            >
+              <div className="tasks-bulk-tag-summary">
+                <strong>{selectedTaskIds.length} selected</strong>
+                <span>
+                  Add or remove a tag from the selected tasks.
+                </span>
+              </div>
+
+              <div className="tasks-bulk-tag-controls">
+                <input
+                  type="text"
+                  list="task-tag-options"
+                  value={bulkTag}
+                  onChange={(event) => setBulkTag(event.target.value)}
+                  placeholder="Choose or create a tag..."
+                  aria-label="Tag to add or remove"
+                />
+
+                <button
+                  type="submit"
+                  disabled={
+                    !bulkTag.trim() || selectedTaskIds.length === 0
+                  }
+                >
+                  <Tag size={14} />
+                  Add tag
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBulkRemoveTag}
+                  disabled={
+                    !bulkTag.trim() || selectedTaskIds.length === 0
+                  }
+                >
+                  <Trash2 size={14} />
+                  Remove tag
+                </button>
+              </div>
+            </form>
+          )}
 
           {showFilters && (
             <div className="tasks-filter-panel">
@@ -1350,15 +1571,25 @@ export default function Tasks({ householdId }) {
                   ? "Nothing completed just yet"
                   : search || selectedTag
                     ? "No matching tasks"
-                    : "Nothing on your list"}
+                    : selectedView === "myTasks"
+                      ? "You're all caught up"
+                      : selectedView === "nicksTasks"
+                        ? "Nick is all caught up"
+                        : "Nothing on your list"}
               </h3>
               <p>
                 {search || selectedTag
                   ? "Try another search or choose a different tag."
-                  : "Add a task whenever something needs doing."}
+                  : selectedView === "myTasks"
+                    ? "Tasks assigned specifically to Maddie will show up here."
+                    : selectedView === "nicksTasks"
+                      ? "Tasks assigned specifically to Nick will show up here."
+                      : "Add a task whenever something needs doing."}
               </p>
               {search || selectedTag ? (
-                <button onClick={clearFilters}>Clear search and filters</button>
+                <button onClick={clearFilters}>
+                  Clear search and filters
+                </button>
               ) : (
                 <button onClick={() => openAddForm()}>
                   <Plus size={15} />
@@ -1519,14 +1750,18 @@ export default function Tasks({ householdId }) {
                 <label className="full-width">
                   Tags
                   <input
+                    type="text"
+                    list="task-tag-options"
                     value={form.tags}
                     onChange={(event) =>
                       updateForm("tags", event.target.value)
                     }
-                    placeholder="Cleaning, Weekend, Shopping"
+                    placeholder="Choose an existing tag or type a new one"
                   />
                   <span className="task-form-hint">
-                    Separate tags with commas. Tags can be searched across all boards.
+                    Choose an existing tag or type a new one. Separate
+                    multiple tags with commas. New tags are added
+                    automatically when you save the task.
                   </span>
                 </label>
 
