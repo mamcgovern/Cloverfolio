@@ -52,15 +52,19 @@ export const COLLECTION_FORMATS = {
 };
 
 // ========================================
+// COLLECTION STATUSES
+// ========================================
+
+export const COLLECTION_STATUSES = {
+  OWNED: "owned",
+};
+
+// ========================================
 // RATINGS
 // ========================================
 
 export const COLLECTION_RATING_MAX = 5;
 export const COLLECTION_RATING_STEP = 0.5;
-
-// ========================================
-// VALIDATION
-// ========================================
 
 function validateRating(value, label) {
   if (value === null || value === undefined || value === "") {
@@ -101,7 +105,7 @@ function getItemsCollection(householdId) {
 }
 
 // ========================================
-// SUBSCRIPTIONS
+// SUBSCRIBE TO COLLECTION ITEMS
 // ========================================
 
 export function subscribeToCollectionItems(
@@ -118,6 +122,9 @@ export function subscribeToCollectionItems(
     const items = snapshot.docs.map((document) => ({
       id: document.id,
       ...document.data(),
+      // Existing items without a status are treated as owned.
+      status:
+        document.data().status || COLLECTION_STATUSES.OWNED,
     }));
 
     callback(items);
@@ -125,7 +132,7 @@ export function subscribeToCollectionItems(
 }
 
 // ========================================
-// ADD ITEM
+// ADD COLLECTION ITEM
 // ========================================
 
 export async function addCollectionItem(householdId, itemData) {
@@ -139,24 +146,29 @@ export async function addCollectionItem(householdId, itemData) {
     genre: itemData.genre || "",
     platform: itemData.platform || "",
     owner: itemData.owner || "Both",
-    status: "owned",
+    status: COLLECTION_STATUSES.OWNED,
     releaseYear: itemData.releaseYear || "",
+
     externalRating: validateRating(
       itemData.externalRating,
       "Internet rating"
     ),
     externalRatingSource: itemData.externalRatingSource || "",
+
     maddieRating: validateRating(
       itemData.maddieRating,
       "Maddie's rating"
     ),
+
     nickRating: validateRating(
       itemData.nickRating,
       "Nick's rating"
     ),
+
     ratingScale: 5,
     notes: itemData.notes?.trim() || "",
     coverImageUrl: itemData.coverImageUrl || "",
+
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -167,7 +179,7 @@ export async function addCollectionItem(householdId, itemData) {
 }
 
 // ========================================
-// UPDATE ITEM
+// UPDATE COLLECTION ITEM
 // ========================================
 
 export async function updateCollectionItem(
@@ -188,6 +200,7 @@ export async function updateCollectionItem(
     updatedAt: serverTimestamp(),
   };
 
+  // Only validate ratings when they are included in the update.
   if (Object.prototype.hasOwnProperty.call(itemData, "externalRating")) {
     updatedItem.externalRating = validateRating(
       itemData.externalRating,
@@ -229,11 +242,16 @@ export async function updateCollectionItem(
     updatedItem.notes = updatedItem.notes.trim();
   }
 
+  // Collections now only contains items we own.
+  if (Object.prototype.hasOwnProperty.call(itemData, "status")) {
+    updatedItem.status = COLLECTION_STATUSES.OWNED;
+  }
+
   await updateDoc(itemRef, updatedItem);
 }
 
 // ========================================
-// DELETE ITEM
+// DELETE COLLECTION ITEM
 // ========================================
 
 export async function deleteCollectionItem(householdId, itemId) {
