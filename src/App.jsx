@@ -7,6 +7,7 @@ import Login from "./features/auth/Login";
 import HouseholdSetup from "./features/household/HouseholdSetup";
 import Dashboard from "./features/dashboard/Dashboard";
 import Collections from "./features/collections/Collections";
+import Wishlist from "./features/wishlist/Wishlist";
 import Tasks from "./features/tasks/Tasks";
 import Recipes from "./features/recipes/Recipes";
 import Calendar from "./features/calendar/Calendar";
@@ -109,6 +110,8 @@ function App() {
             <Tasks householdId={householdId} />
           ) : activeSection === "Collections" ? (
             <Collections householdId={householdId} />
+          ) : activeSection === "Wishlist" ? (
+            <Wishlist householdId={householdId} />
           ) : activeSection === "Recipes" ? (
             <Recipes householdId={householdId} />
           ) : (
