@@ -140,6 +140,7 @@ export default function Tasks({ householdId }) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState([]);
   const [bulkTag, setBulkTag] = useState("");
+  const [showCompleted, setShowCompleted] = useState(false);
 
   const [showFilters, setShowFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -266,6 +267,12 @@ export default function Tasks({ householdId }) {
     (board) => board.id === selectedBoardId
   );
 
+  const canToggleCompleted = [
+    "all",
+    "tags",
+    "board",
+  ].includes(selectedView);
+
   const filteredTasks = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -295,22 +302,28 @@ export default function Tasks({ householdId }) {
       const matchesTag =
         !selectedTag || taskTags.includes(selectedTag);
 
+      const isCompleted = task.status === "Completed";
+
+      const matchesCompletion =
+        selectedView === "completed"
+          ? isCompleted
+          : ["today", "upcoming", "myTasks", "nicksTasks"].includes(
+              selectedView
+            )
+            ? !isCompleted
+            : showCompleted || !isCompleted;
+
       const matchesView =
         selectedView === "all" ||
         (selectedView === "today" &&
-          task.status !== "Completed" &&
           task.dueDate === new Date().toLocaleDateString("en-CA")) ||
         (selectedView === "upcoming" &&
-          task.status !== "Completed" &&
           task.dueDate &&
           task.dueDate > new Date().toLocaleDateString("en-CA")) ||
-        (selectedView === "completed" &&
-          task.status === "Completed") ||
+        selectedView === "completed" ||
         (selectedView === "myTasks" &&
-          task.status !== "Completed" &&
           task.assignee === "Maddie") ||
         (selectedView === "nicksTasks" &&
-          task.status !== "Completed" &&
           task.assignee === "Nick") ||
         (selectedView === "tags" && matchesTag) ||
         (selectedView === "board" &&
@@ -321,7 +334,8 @@ export default function Tasks({ householdId }) {
         matchesAssignee &&
         matchesPriority &&
         matchesView &&
-        matchesTag
+        matchesTag &&
+        matchesCompletion
       );
     });
 
@@ -356,6 +370,7 @@ export default function Tasks({ householdId }) {
     selectedBoardId,
     selectedTag,
     sortBy,
+    showCompleted,
   ]);
 
   const overdueCount = activeTasks.filter(
@@ -1345,6 +1360,20 @@ export default function Tasks({ householdId }) {
             </div>
 
             <div className="tasks-toolbar-actions">
+              {canToggleCompleted && (
+                <button
+                  type="button"
+                  className={`tasks-completed-toggle ${showCompleted ? "active" : ""}`}
+                  onClick={() =>
+                    setShowCompleted((current) => !current)
+                  }
+                  aria-pressed={showCompleted}
+                >
+                  <CheckCircle2 size={15} />
+                  {showCompleted ? "Hide completed" : "Show completed"}
+                </button>
+              )}
+
               <button
                 type="button"
                 className={`tasks-select-toggle ${selectionMode ? "active" : ""}`}

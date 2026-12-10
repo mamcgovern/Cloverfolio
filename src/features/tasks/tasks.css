@@ -1704,3 +1704,42 @@
     padding: 7px 8px;
   }
 }
+
+
+/* ========================================
+   SHOW / HIDE COMPLETED TASKS
+======================================== */
+
+.tasks-completed-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: #62665c;
+  font-family: var(--font-body);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.tasks-completed-toggle:hover,
+.tasks-completed-toggle.active {
+  border-color: var(--color-sage);
+  background: var(--color-sage-light);
+  color: var(--color-forest);
+}
+
+.tasks-completed-toggle svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .tasks-completed-toggle {
+    flex: 1;
+  }
+}
