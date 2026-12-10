@@ -13,7 +13,10 @@ import {
 
 import { db } from "./firebase";
 
-// Available collection categories
+// ========================================
+// COLLECTION CATEGORIES
+// ========================================
+
 export const COLLECTION_CATEGORIES = [
   {
     id: "books",
@@ -37,7 +40,10 @@ export const COLLECTION_CATEGORIES = [
   },
 ];
 
-// Available formats for each category
+// ========================================
+// COLLECTION FORMATS
+// ========================================
+
 export const COLLECTION_FORMATS = {
   books: ["Physical", "Ebook", "Audiobook"],
   movies: ["DVD", "Blu-ray", "4K UHD", "Digital"],
@@ -45,21 +51,17 @@ export const COLLECTION_FORMATS = {
   games: ["Physical", "Digital"],
 };
 
+// ========================================
+// RATINGS
+// ========================================
+
 export const COLLECTION_RATING_MAX = 5;
 export const COLLECTION_RATING_STEP = 0.5;
 
-export const COLLECTION_STATUSES = {
-  OWNED: "owned",
-  WISHLIST: "wishlist",
-};
+// ========================================
+// VALIDATION
+// ========================================
 
-export const COLLECTION_WISHLIST_FOR = [
-  "Maddie",
-  "Nick",
-  "Both",
-];
-
-// Validate a rating on the five-star scale
 function validateRating(value, label) {
   if (value === null || value === undefined || value === "") {
     return null;
@@ -81,16 +83,10 @@ function validateRating(value, label) {
   return rating;
 }
 
-// Validate wishlist recipient
-function validateWantedFor(value) {
-  if (COLLECTION_WISHLIST_FOR.includes(value)) {
-    return value;
-  }
+// ========================================
+// FIRESTORE REFERENCES
+// ========================================
 
-  return "Both";
-}
-
-// Get the Firestore collection reference
 function getItemsCollection(householdId) {
   if (!householdId) {
     throw new Error("A household ID is required.");
@@ -104,7 +100,10 @@ function getItemsCollection(householdId) {
   );
 }
 
-// Subscribe to items in a category in real time
+// ========================================
+// SUBSCRIPTIONS
+// ========================================
+
 export function subscribeToCollectionItems(
   householdId,
   category,
@@ -119,15 +118,16 @@ export function subscribeToCollectionItems(
     const items = snapshot.docs.map((document) => ({
       id: document.id,
       ...document.data(),
-      // Existing items without a status are treated as owned
-      status: document.data().status || COLLECTION_STATUSES.OWNED,
     }));
 
     callback(items);
   });
 }
 
-// Add a new item
+// ========================================
+// ADD ITEM
+// ========================================
+
 export async function addCollectionItem(householdId, itemData) {
   const itemsCollection = getItemsCollection(householdId);
 
@@ -139,11 +139,7 @@ export async function addCollectionItem(householdId, itemData) {
     genre: itemData.genre || "",
     platform: itemData.platform || "",
     owner: itemData.owner || "Both",
-    status:
-      itemData.status === COLLECTION_STATUSES.WISHLIST
-        ? COLLECTION_STATUSES.WISHLIST
-        : COLLECTION_STATUSES.OWNED,
-    wantedFor: validateWantedFor(itemData.wantedFor),
+    status: "owned",
     releaseYear: itemData.releaseYear || "",
     externalRating: validateRating(
       itemData.externalRating,
@@ -170,7 +166,10 @@ export async function addCollectionItem(householdId, itemData) {
   return documentRef.id;
 }
 
-// Update an existing item
+// ========================================
+// UPDATE ITEM
+// ========================================
+
 export async function updateCollectionItem(
   householdId,
   itemId,
@@ -189,8 +188,6 @@ export async function updateCollectionItem(
     updatedAt: serverTimestamp(),
   };
 
-  // Only validate ratings when they are included in the update.
-  // This prevents unrelated updates from clearing existing ratings.
   if (Object.prototype.hasOwnProperty.call(itemData, "externalRating")) {
     updatedItem.externalRating = validateRating(
       itemData.externalRating,
@@ -232,23 +229,13 @@ export async function updateCollectionItem(
     updatedItem.notes = updatedItem.notes.trim();
   }
 
-  if (updatedItem.status) {
-    updatedItem.status =
-      updatedItem.status === COLLECTION_STATUSES.WISHLIST
-        ? COLLECTION_STATUSES.WISHLIST
-        : COLLECTION_STATUSES.OWNED;
-  }
-
-  if (updatedItem.wantedFor) {
-    updatedItem.wantedFor = validateWantedFor(
-      updatedItem.wantedFor
-    );
-  }
-
   await updateDoc(itemRef, updatedItem);
 }
 
-// Delete an item
+// ========================================
+// DELETE ITEM
+// ========================================
+
 export async function deleteCollectionItem(householdId, itemId) {
   const itemRef = doc(
     db,

@@ -4,6 +4,7 @@ import {
     CalendarDays,
     CheckSquare,
     Library,
+    Heart,
     Utensils,
     Settings,
     ChevronLeft,
@@ -16,6 +17,7 @@ const navigation = [
     { label: "Calendar", icon: CalendarDays },
     { label: "Tasks", icon: CheckSquare },
     { label: "Collections", icon: Library },
+    { label: "Wishlist", icon: Heart },
     { label: "Recipes", icon: Utensils },
 ];
 

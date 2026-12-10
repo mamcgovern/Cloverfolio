@@ -17,7 +17,6 @@ import {
   COLLECTION_CATEGORIES,
   COLLECTION_FORMATS,
   COLLECTION_STATUSES,
-  COLLECTION_WISHLIST_FOR,
   subscribeToCollectionItems,
   addCollectionItem,
   updateCollectionItem,
@@ -54,7 +53,6 @@ const emptyForm = {
   platform: "",
   owner: "Both",
   status: COLLECTION_STATUSES.OWNED,
-  wantedFor: "Both",
   releaseYear: "",
   externalRating: "",
   externalRatingSource: "",
@@ -137,9 +135,6 @@ function Rating({ label, value }) {
 
 export default function Collections({ householdId }) {
   const [activeCategory, setActiveCategory] = useState("books");
-  const [activeBookView, setActiveBookView] = useState(
-    COLLECTION_STATUSES.OWNED
-  );
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(emptyFilters);
@@ -160,7 +155,14 @@ export default function Collections({ householdId }) {
       householdId,
       activeCategory,
       (newItems) => {
-        setItems(newItems);
+        setItems(
+          newItems.filter(
+            (item) =>
+              activeCategory !== "books" ||
+              (item.status || COLLECTION_STATUSES.OWNED) ===
+                COLLECTION_STATUSES.OWNED
+          )
+        );
         setLoading(false);
       }
     );
@@ -210,16 +212,8 @@ export default function Collections({ householdId }) {
           );
 
       const matchesOwner =
-        activeCategory === "books" &&
-          activeBookView === COLLECTION_STATUSES.WISHLIST
-          ? !filters.owner ||
-          (item.wantedFor || "Both") === filters.owner
-          : !filters.owner ||
-          (item.owner || "Both") === filters.owner;
-
-      const matchesBookView =
-        activeCategory !== "books" ||
-        (item.status || COLLECTION_STATUSES.OWNED) === activeBookView;
+        !filters.owner ||
+        (item.owner || "Both") === filters.owner;
 
       const matchesFormat =
         !filters.format || item.format === filters.format;
@@ -232,7 +226,6 @@ export default function Collections({ householdId }) {
 
       return (
         matchesSearch &&
-        matchesBookView &&
         matchesOwner &&
         matchesFormat &&
         matchesGenre &&
@@ -288,7 +281,7 @@ export default function Collections({ householdId }) {
     }
 
     return results;
-  }, [items, search, filters, activeCategory, activeBookView]);
+  }, [items, search, filters]);
 
   const activeCategoryInfo = COLLECTION_CATEGORIES.find(
     (category) => category.id === activeCategory
@@ -325,10 +318,7 @@ export default function Collections({ householdId }) {
   function openForm() {
     setForm({
       ...emptyForm,
-      status:
-        activeCategory === "books"
-          ? activeBookView
-          : COLLECTION_STATUSES.OWNED,
+      status: COLLECTION_STATUSES.OWNED,
     });
     setEditingItemId(null);
     setError("");
@@ -343,8 +333,7 @@ export default function Collections({ householdId }) {
       genre: item.genre || "",
       platform: item.platform || "",
       owner: item.owner || "Both",
-      status: item.status || COLLECTION_STATUSES.OWNED,
-      wantedFor: item.wantedFor || "Both",
+      status: COLLECTION_STATUSES.OWNED,
       releaseYear: item.releaseYear ?? "",
       externalRating: getFiveStarRating(item, "externalRating") ?? "",
       externalRatingSource: item.externalRatingSource || "",
@@ -374,6 +363,7 @@ export default function Collections({ householdId }) {
       const itemData = {
         ...form,
         category: activeCategory,
+        status: COLLECTION_STATUSES.OWNED,
         releaseYear: form.releaseYear
           ? Number(form.releaseYear)
           : "",
@@ -426,23 +416,6 @@ export default function Collections({ householdId }) {
     }
   }
 
-  async function handleMoveToBooks(item) {
-    try {
-      const { id, ...itemData } = item;
-
-      await updateCollectionItem(householdId, id, {
-        ...itemData,
-        status: COLLECTION_STATUSES.OWNED,
-        owner: item.wantedFor || "Both",
-        maddieReadingStatus: "",
-        nickReadingStatus: "",
-      });
-    } catch (err) {
-      console.error("Could not move wishlist book:", err);
-      setError("We couldn't move that book into My Books. Please try again.");
-    }
-  }
-
   async function handleDelete(itemId) {
     const confirmed = window.confirm(
       "Are you sure you want to remove this item?"
@@ -471,7 +444,7 @@ export default function Collections({ householdId }) {
         <div>
           <span className="section-eyebrow">OUR LITTLE LIBRARY</span>
           <h1>Collections</h1>
-          <p>Everything we own and everything we want to read.</p>
+          <p>Everything we own and love to read, watch, play, and listen to.</p>
         </div>
 
         <button className="add-collection-button" onClick={openForm}>
@@ -504,42 +477,6 @@ export default function Collections({ householdId }) {
         })}
       </div>
 
-      {activeCategory === "books" && (
-        <div className="collection-book-tabs">
-          <button
-            className={
-              activeBookView === COLLECTION_STATUSES.OWNED
-                ? "active"
-                : ""
-            }
-            onClick={() => {
-              setActiveBookView(COLLECTION_STATUSES.OWNED);
-              setSearch("");
-              setFilters(emptyFilters);
-              setShowFilters(false);
-            }}
-          >
-            My Books
-          </button>
-
-          <button
-            className={
-              activeBookView === COLLECTION_STATUSES.WISHLIST
-                ? "active"
-                : ""
-            }
-            onClick={() => {
-              setActiveBookView(COLLECTION_STATUSES.WISHLIST);
-              setSearch("");
-              setFilters(emptyFilters);
-              setShowFilters(false);
-            }}
-          >
-            Wishlist
-          </button>
-        </div>
-      )}
-
       <div className="collection-toolbar">
         <div className="collection-count">
           <ActiveIcon size={20} />
@@ -548,18 +485,8 @@ export default function Collections({ householdId }) {
             <span>
               {filteredItems.length === 1 ? "item" : "items"}
               {hasActiveFilters
-                ? ` found out of ${items.filter(
-                  (item) =>
-                    activeCategory !== "books" ||
-                    (item.status || COLLECTION_STATUSES.OWNED) ===
-                    activeBookView
-                ).length
-                }`
-                : activeCategory === "books"
-                  ? activeBookView === COLLECTION_STATUSES.WISHLIST
-                    ? " on your wishlist"
-                    : " in My Books"
-                  : ` in ${activeCategoryInfo?.name}`}
+                ? ` found out of ${items.length}`
+                : ` in ${activeCategoryInfo?.name}`}
             </span>
           </div>
         </div>
@@ -569,11 +496,7 @@ export default function Collections({ householdId }) {
             <Search size={17} />
             <input
               type="search"
-              placeholder={`Search ${activeCategory === "books" &&
-                  activeBookView === COLLECTION_STATUSES.WISHLIST
-                  ? "wishlist"
-                  : activeCategoryInfo?.name.toLowerCase()
-                }...`}
+              placeholder={`Search ${activeCategoryInfo?.name.toLowerCase()}...`}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -590,8 +513,7 @@ export default function Collections({ householdId }) {
           </div>
 
           <button
-            className={`collection-filter-toggle ${showFilters ? "active" : ""
-              }`}
+            className={`collection-filter-toggle ${showFilters ? "active" : ""}`}
             onClick={() => setShowFilters((current) => !current)}
           >
             <SlidersHorizontal size={16} />
@@ -600,8 +522,8 @@ export default function Collections({ householdId }) {
               filters.format ||
               filters.genre ||
               filters.platform) && (
-                <span className="filter-indicator" />
-              )}
+              <span className="filter-indicator" />
+            )}
           </button>
         </div>
       </div>
@@ -626,10 +548,7 @@ export default function Collections({ householdId }) {
 
           <div className="collection-filter-grid">
             <label>
-              {activeCategory === "books" &&
-                activeBookView === COLLECTION_STATUSES.WISHLIST
-                ? "For"
-                : "Owner"}
+              Owner
               <select
                 value={filters.owner}
                 onChange={(event) =>
@@ -742,28 +661,19 @@ export default function Collections({ householdId }) {
           <h3>
             {items.length > 0
               ? "No matching items"
-              : activeCategory === "books" &&
-                activeBookView === COLLECTION_STATUSES.WISHLIST
-                ? "Your wishlist is waiting."
-                : `Your ${activeCategoryInfo?.name.toLowerCase()} collection is waiting.`}
+              : `Your ${activeCategoryInfo?.name.toLowerCase()} collection is waiting.`}
           </h3>
 
           <p>
             {items.length > 0
               ? "Try changing your search or filters."
-              : activeCategory === "books" &&
-                activeBookView === COLLECTION_STATUSES.WISHLIST
-                ? "Save books you would love to read someday."
-                : "Add your first item to get things started."}
+              : "Add your first item to get things started."}
           </p>
 
           {items.length === 0 ? (
             <button onClick={openForm}>
               <Plus size={16} />
-              {activeCategory === "books" &&
-                activeBookView === COLLECTION_STATUSES.WISHLIST
-                ? "Add your first wishlist book"
-                : "Add your first item"}
+              Add your first item
             </button>
           ) : (
             <button onClick={clearFilters}>Clear filters</button>
@@ -790,13 +700,6 @@ export default function Collections({ householdId }) {
                   <span className="collection-format">
                     {item.format}
                   </span>
-
-                  {activeCategory === "books" &&
-                    activeBookView === COLLECTION_STATUSES.WISHLIST && (
-                      <span className="collection-wishlist-tag">
-                        For {item.wantedFor || "Both"}
-                      </span>
-                    )}
 
                   <div className="collection-item-actions">
                     <button
@@ -833,88 +736,76 @@ export default function Collections({ householdId }) {
                   )}
                 </div>
 
-                {activeCategory === "books" &&
-                  activeBookView === COLLECTION_STATUSES.WISHLIST ? (
-                  <button
-                    className="collection-move-button"
-                    onClick={() => handleMoveToBooks(item)}
-                  >
-                    Move to My Books
-                  </button>
-                ) : (
-                  <>
-                    <div className="collection-owner">
-                      Owned by {item.owner || "Both"}
-                    </div>
+                <div className="collection-owner">
+                  Owned by {item.owner || "Both"}
+                </div>
 
-                    {activeCategory === "books" && (
-                      <div className="collection-reading-statuses">
-                        <label className="collection-reading-status">
-                          <span>Maddie</span>
-                          <select
-                            value={item.maddieReadingStatus || ""}
-                            onChange={(event) =>
-                              handleReadingStatusChange(
-                                item,
-                                "maddieReadingStatus",
-                                event.target.value
-                              )
-                            }
-                            aria-label={`Maddie's reading status for ${item.title}`}
+                {activeCategory === "books" && (
+                  <div className="collection-reading-statuses">
+                    <label className="collection-reading-status">
+                      <span>Maddie</span>
+                      <select
+                        value={item.maddieReadingStatus || ""}
+                        onChange={(event) =>
+                          handleReadingStatusChange(
+                            item,
+                            "maddieReadingStatus",
+                            event.target.value
+                          )
+                        }
+                        aria-label={`Maddie's reading status for ${item.title}`}
+                      >
+                        {READING_STATUS_OPTIONS.map((option) => (
+                          <option
+                            key={option.value}
+                            value={option.value}
                           >
-                            {READING_STATUS_OPTIONS.map((option) => (
-                              <option
-                                key={option.value}
-                                value={option.value}
-                              >
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-                        <label className="collection-reading-status">
-                          <span>Nick</span>
-                          <select
-                            value={item.nickReadingStatus || ""}
-                            onChange={(event) =>
-                              handleReadingStatusChange(
-                                item,
-                                "nickReadingStatus",
-                                event.target.value
-                              )
-                            }
-                            aria-label={`Nick's reading status for ${item.title}`}
+                    <label className="collection-reading-status">
+                      <span>Nick</span>
+                      <select
+                        value={item.nickReadingStatus || ""}
+                        onChange={(event) =>
+                          handleReadingStatusChange(
+                            item,
+                            "nickReadingStatus",
+                            event.target.value
+                          )
+                        }
+                        aria-label={`Nick's reading status for ${item.title}`}
+                      >
+                        {READING_STATUS_OPTIONS.map((option) => (
+                          <option
+                            key={option.value}
+                            value={option.value}
                           >
-                            {READING_STATUS_OPTIONS.map((option) => (
-                              <option
-                                key={option.value}
-                                value={option.value}
-                              >
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                    )}
-
-                    <div className="collection-ratings">
-                      <Rating
-                        label={item.externalRatingSource || "External"}
-                        value={getFiveStarRating(item, "externalRating")}
-                      />
-                      <Rating
-                        label="Maddie"
-                        value={getFiveStarRating(item, "maddieRating")}
-                      />
-                      <Rating
-                        label="Nick"
-                        value={getFiveStarRating(item, "nickRating")}
-                      />
-                    </div>
-                  </>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                 )}
+
+                <div className="collection-ratings">
+                  <Rating
+                    label={item.externalRatingSource || "External"}
+                    value={getFiveStarRating(item, "externalRating")}
+                  />
+                  <Rating
+                    label="Maddie"
+                    value={getFiveStarRating(item, "maddieRating")}
+                  />
+                  <Rating
+                    label="Nick"
+                    value={getFiveStarRating(item, "nickRating")}
+                  />
+                </div>
 
                 {item.notes && (
                   <p className="collection-notes">{item.notes}</p>
@@ -933,19 +824,13 @@ export default function Collections({ householdId }) {
                 <span className="section-eyebrow">
                   {editingItemId
                     ? "UPDATE OUR COLLECTION"
-                    : activeCategory === "books" &&
-                      activeBookView === COLLECTION_STATUSES.WISHLIST
-                      ? "ADD TO OUR WISHLIST"
-                      : "ADD TO OUR COLLECTION"}
+                    : "ADD TO OUR COLLECTION"}
                 </span>
 
                 <h2>
                   {editingItemId
                     ? `Edit ${categorySingularNames[activeCategory]}`
-                    : activeCategory === "books" &&
-                      activeBookView === COLLECTION_STATUSES.WISHLIST
-                      ? "Add a Book to the Wishlist"
-                      : `New ${categorySingularNames[activeCategory]}`}
+                    : `New ${categorySingularNames[activeCategory]}`}
                 </h2>
               </div>
 
@@ -1009,38 +894,19 @@ export default function Collections({ householdId }) {
                   </select>
                 </label>
 
-                {activeCategory === "books" &&
-                  form.status === COLLECTION_STATUSES.WISHLIST ? (
-                  <label>
-                    For
-                    <select
-                      value={form.wantedFor}
-                      onChange={(e) =>
-                        updateForm("wantedFor", e.target.value)
-                      }
-                    >
-                      {COLLECTION_WISHLIST_FOR.map((person) => (
-                        <option key={person} value={person}>
-                          {person}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <label>
-                    Owner
-                    <select
-                      value={form.owner}
-                      onChange={(e) =>
-                        updateForm("owner", e.target.value)
-                      }
-                    >
-                      <option>Both</option>
-                      <option>Maddie</option>
-                      <option>Nick</option>
-                    </select>
-                  </label>
-                )}
+                <label>
+                  Owner
+                  <select
+                    value={form.owner}
+                    onChange={(e) =>
+                      updateForm("owner", e.target.value)
+                    }
+                  >
+                    <option>Both</option>
+                    <option>Maddie</option>
+                    <option>Nick</option>
+                  </select>
+                </label>
 
                 {activeCategory === "games" && (
                   <label className="full-width">
@@ -1080,79 +946,68 @@ export default function Collections({ householdId }) {
                   />
                 </label>
 
-                {!(
-                  activeCategory === "books" &&
-                  form.status === COLLECTION_STATUSES.WISHLIST
-                ) && (
-                    <>
-                      <div className="full-width collection-form-section">
-                        <h3>Ratings</h3>
-                        <p>
-                          All ratings use a 5-star scale, including half
-                          stars.
-                        </p>
-                      </div>
+                <div className="full-width collection-form-section">
+                  <h3>Ratings</h3>
+                  <p>
+                    All ratings use a 5-star scale, including half stars.
+                  </p>
+                </div>
 
-                      <label>
-                        Internet rating
-                        <input
-                          type="number"
-                          min="0"
-                          max="5"
-                          step="0.5"
-                          value={form.externalRating}
-                          onChange={(e) =>
-                            updateForm("externalRating", e.target.value)
-                          }
-                          placeholder="e.g. 4.5 out of 5"
-                        />
-                      </label>
+                <label>
+                  Internet rating
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                    value={form.externalRating}
+                    onChange={(e) =>
+                      updateForm("externalRating", e.target.value)
+                    }
+                    placeholder="e.g. 4.5 out of 5"
+                  />
+                </label>
 
-                      <label>
-                        Rating source
-                        <input
-                          value={form.externalRatingSource}
-                          onChange={(e) =>
-                            updateForm(
-                              "externalRatingSource",
-                              e.target.value
-                            )
-                          }
-                          placeholder="e.g. IMDb, Goodreads"
-                        />
-                      </label>
+                <label>
+                  Rating source
+                  <input
+                    value={form.externalRatingSource}
+                    onChange={(e) =>
+                      updateForm("externalRatingSource", e.target.value)
+                    }
+                    placeholder="e.g. IMDb, Goodreads"
+                  />
+                </label>
 
-                      <label>
-                        Maddie's rating
-                        <input
-                          type="number"
-                          min="0"
-                          max="5"
-                          step="0.5"
-                          value={form.maddieRating}
-                          onChange={(e) =>
-                            updateForm("maddieRating", e.target.value)
-                          }
-                          placeholder="Out of 5 stars"
-                        />
-                      </label>
+                <label>
+                  Maddie's rating
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                    value={form.maddieRating}
+                    onChange={(e) =>
+                      updateForm("maddieRating", e.target.value)
+                    }
+                    placeholder="Out of 5 stars"
+                  />
+                </label>
 
-                      <label>
-                        Nick's rating
-                        <input
-                          type="number"
-                          min="0"
-                          max="5"
-                          step="0.5"
-                          value={form.nickRating}
-                          onChange={(e) =>
-                            updateForm("nickRating", e.target.value)
-                          }
-                          placeholder="Out of 5 stars"
-                        />
-                      </label>
-                    </>
-                  )}
+                <label>
+                  Nick's rating
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                    value={form.nickRating}
+                    onChange={(e) =>
+                      updateForm("nickRating", e.target.value)
+                    }
+                    placeholder="Out of 5 stars"
+                  />
+                </label>
 
                 <label className="full-width">
                   Cover image URL
@@ -1199,10 +1054,7 @@ export default function Collections({ householdId }) {
                     ? "Saving..."
                     : editingItemId
                       ? "Save changes"
-                      : activeCategory === "books" &&
-                        activeBookView === COLLECTION_STATUSES.WISHLIST
-                        ? "Add to wishlist"
-                        : "Add to collection"}
+                      : "Add to collection"}
                 </button>
               </div>
             </form>
